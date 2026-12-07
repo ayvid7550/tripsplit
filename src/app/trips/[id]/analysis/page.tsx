@@ -2,11 +2,13 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getTripFull } from "@/lib/data";
 import { computeNetBalances, minimizeTransactions } from "@/lib/settlement";
+import { buildDailySeries } from "@/lib/analytics";
 import { formatMoney } from "@/lib/money";
 import { CATEGORY_LABELS } from "@/lib/labels";
 import type { ExpenseCategory, Member } from "@/lib/types";
 import TripNav from "@/components/TripNav";
 import PageSkeleton from "@/components/PageSkeleton";
+import LineChart from "@/components/LineChart";
 
 const CATEGORY_COLORS: Record<ExpenseCategory, string> = {
   stay: "bg-indigo-500",
@@ -16,6 +18,18 @@ const CATEGORY_COLORS: Record<ExpenseCategory, string> = {
   shopping: "bg-fuchsia-500",
   other: "bg-slate-400",
 };
+
+// Fixed, high-contrast palette for member lines (works on light + dark).
+const LINE_COLORS = [
+  "#6366f1", // indigo
+  "#10b981", // emerald
+  "#f59e0b", // amber
+  "#f43f5e", // rose
+  "#0ea5e9", // sky
+  "#d946ef", // fuchsia
+  "#8b5cf6", // violet
+  "#14b8a6", // teal
+];
 
 export default function AnalysisPage({
   params,
@@ -39,6 +53,7 @@ async function AnalysisContent({ params }: { params: Promise<{ id: string }> }) 
   const { trip, members, expenses } = data;
   const balances = computeNetBalances(members, expenses);
   const transactions = minimizeTransactions(balances);
+  const daily = buildDailySeries(members, expenses);
 
   const totalCents = expenses.reduce((s, e) => s + e.amountCents, 0);
 
@@ -57,30 +72,48 @@ async function AnalysisContent({ params }: { params: Promise<{ id: string }> }) 
     ...balances.flatMap((b) => [b.paidCents, b.owedCents])
   );
 
+  const labels = daily.points.map((p) => p.date);
+  const balanceSeries = members.map((m, i) => ({
+    id: m.id,
+    label: m.name,
+    color: LINE_COLORS[i % LINE_COLORS.length],
+    values: daily.points.map((p) => p.netByMember[m.id] ?? 0),
+  }));
+  const spendSeries = [
+    {
+      id: "spend",
+      label: "Cumulative spend",
+      color: "#6366f1",
+      values: daily.points.map((p) => p.cumulativeSpendCents),
+    },
+  ];
+
   const closed = trip.status === "closed";
 
   return (
     <>
       <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-bold text-slate-900">Analysis &amp; settlement</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+          Analysis &amp; settlement
+        </h1>
         {closed ? (
-          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">
+          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
             Trip closed
           </span>
         ) : (
-          <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+          <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
             In progress
           </span>
         )}
       </div>
-      <p className="mt-1 text-sm text-slate-500">{trip.name}</p>
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{trip.name}</p>
 
       <div className="mt-5">
         <TripNav tripId={trip.id} active="analysis" />
       </div>
 
       {expenses.length === 0 ? (
-        <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+        <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
           Add some expenses to see the analysis and settlement.
         </div>
       ) : (
@@ -90,10 +123,7 @@ async function AnalysisContent({ params }: { params: Promise<{ id: string }> }) 
               label="Total trip cost"
               value={formatMoney(totalCents, trip.currency)}
             />
-            <MetricCard
-              label="Expenses"
-              value={`${expenses.length}`}
-            />
+            <MetricCard label="Expenses" value={`${expenses.length}`} />
             <MetricCard
               label="Settlement payments"
               value={`${transactions.length}`}
@@ -105,14 +135,14 @@ async function AnalysisContent({ params }: { params: Promise<{ id: string }> }) 
               {categories.map(([category, value]) => (
                 <div key={category}>
                   <div className="mb-1 flex items-center justify-between text-sm">
-                    <span className="font-medium text-slate-700">
+                    <span className="font-medium text-slate-700 dark:text-slate-300">
                       {CATEGORY_LABELS[category]}
                     </span>
-                    <span className="text-slate-500">
+                    <span className="text-slate-500 dark:text-slate-400">
                       {formatMoney(value, trip.currency)}
                     </span>
                   </div>
-                  <div className="h-3 overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                     <div
                       className={`h-full rounded-full ${CATEGORY_COLORS[category]}`}
                       style={{ width: `${(value / maxCategory) * 100}%` }}
@@ -127,14 +157,14 @@ async function AnalysisContent({ params }: { params: Promise<{ id: string }> }) 
             <div className="flex h-44 items-end gap-2">
               {days.map(([date, value]) => (
                 <div key={date} className="flex flex-1 flex-col items-center gap-1">
-                  <span className="text-[10px] font-medium text-slate-500">
+                  <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
                     {formatMoney(value, trip.currency)}
                   </span>
                   <div
                     className="w-full rounded-t-md bg-indigo-500"
                     style={{ height: `${Math.max((value / maxDay) * 100, 3)}%` }}
                   />
-                  <span className="text-[10px] text-slate-400">
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500">
                     {new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
                       day: "numeric",
                       month: "short",
@@ -145,13 +175,39 @@ async function AnalysisContent({ params }: { params: Promise<{ id: string }> }) 
             </div>
           </Card>
 
+          <Card title="Balance over time">
+            <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+              Each line is a member&apos;s running net balance after each day&apos;s
+              expenses. Above zero means they are owed money; below zero means they
+              owe.
+            </p>
+            <LineChart
+              labels={labels}
+              series={balanceSeries}
+              currency={trip.currency}
+              ariaLabel="Line chart of each member's running net balance over the trip"
+            />
+          </Card>
+
+          <Card title="Cumulative spend">
+            <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+              Trip spend accumulated day by day as expenses are logged.
+            </p>
+            <LineChart
+              labels={labels}
+              series={spendSeries}
+              currency={trip.currency}
+              ariaLabel="Line chart of cumulative trip spend over the trip"
+            />
+          </Card>
+
           <Card title="Who paid vs. consumed">
             <div className="space-y-4">
               {balances.map((b) => {
                 const member = members.find((m) => m.id === b.memberId)!;
                 return (
                   <div key={b.memberId}>
-                    <p className="mb-1 text-sm font-medium text-slate-700">
+                    <p className="mb-1 text-sm font-medium text-slate-700 dark:text-slate-300">
                       {member.name}
                     </p>
                     <PaidConsumedBar
@@ -175,11 +231,11 @@ async function AnalysisContent({ params }: { params: Promise<{ id: string }> }) 
           </Card>
 
           <Card title="Settlement plan">
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Minimal number of payments to settle every balance.
             </p>
             {transactions.length === 0 ? (
-              <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+              <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
                 Everyone is settled — no payments needed. 🎉
               </p>
             ) : (
@@ -187,16 +243,16 @@ async function AnalysisContent({ params }: { params: Promise<{ id: string }> }) 
                 {transactions.map((t, i) => (
                   <li
                     key={`${t.fromMemberId}-${t.toMemberId}-${i}`}
-                    className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5"
+                    className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-950/40"
                   >
                     <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">
                       {i + 1}
                     </span>
-                    <span className="text-sm text-slate-700">
+                    <span className="text-sm text-slate-700 dark:text-slate-300">
                       <strong>{memberName(t.fromMemberId, members)}</strong> pays{" "}
                       <strong>{memberName(t.toMemberId, members)}</strong>
                     </span>
-                    <span className="ml-auto font-semibold text-slate-900">
+                    <span className="ml-auto font-semibold text-slate-900 dark:text-slate-100">
                       {formatMoney(t.amountCents, trip.currency)}
                     </span>
                   </li>
@@ -216,11 +272,13 @@ function memberName(id: string, members: Member[]): string {
 
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <p className="text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
         {label}
       </p>
-      <p className="mt-1 text-xl font-bold text-slate-900">{value}</p>
+      <p className="mt-1 text-xl font-bold text-slate-900 dark:text-slate-100">
+        {value}
+      </p>
     </div>
   );
 }
@@ -233,8 +291,8 @@ function Card({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h2 className="font-semibold text-slate-900">{title}</h2>
+    <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <h2 className="font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -255,14 +313,16 @@ function PaidConsumedBar({
 }) {
   return (
     <div className="mb-1.5 flex items-center gap-2">
-      <span className="w-16 shrink-0 text-xs text-slate-400">{label}</span>
-      <div className="h-4 flex-1 overflow-hidden rounded bg-slate-100">
+      <span className="w-16 shrink-0 text-xs text-slate-400 dark:text-slate-500">
+        {label}
+      </span>
+      <div className="h-4 flex-1 overflow-hidden rounded bg-slate-100 dark:bg-slate-800">
         <div
           className={`h-full ${color}`}
           style={{ width: `${(value / max) * 100}%` }}
         />
       </div>
-      <span className="w-24 shrink-0 text-right text-xs font-medium text-slate-600">
+      <span className="w-24 shrink-0 text-right text-xs font-medium text-slate-600 dark:text-slate-300">
         {formatMoney(value, currency)}
       </span>
     </div>
