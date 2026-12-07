@@ -3,9 +3,10 @@
 // Member. This is intentionally lightweight (no email/signup) so evaluators can
 // join instantly. The cookie is HMAC-signed so it cannot be tampered with.
 
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { createHmac, timingSafeEqual } from "crypto";
-import { getBackend } from "./store";
+import { getTripMembers } from "./data";
 import type { Member } from "./types";
 
 export const SESSION_COOKIE = "ts_session";
@@ -65,12 +66,15 @@ export async function setSessionMember(tripId: string, memberId: string): Promis
 }
 
 /** The current member for a trip, or null if this browser hasn't joined it. */
-export async function getSessionMember(tripId: string): Promise<Member | null> {
-  const id = await getSessionMemberId(tripId);
-  if (!id) return null;
-  const members = await getBackend().listMembers(tripId);
-  return members.find((m) => m.id === id) ?? null;
-}
+export const getSessionMember = cache(
+  async (tripId: string): Promise<Member | null> => {
+    const id = await getSessionMemberId(tripId);
+    if (!id) return null;
+    // Reuse the per-request member list fetched by getTripFull (one query).
+    const members = await getTripMembers(tripId);
+    return members.find((m) => m.id === id) ?? null;
+  }
+);
 
 /**
  * Whether the current browser may manage this trip (members/roles/settings).

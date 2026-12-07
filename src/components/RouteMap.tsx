@@ -25,6 +25,39 @@ interface Coord {
 const geocodeCache = new Map<string, Coord | null>();
 let lastRequestAt = 0;
 
+// Persist successful geocodes in localStorage so repeat visits are instant
+// (Nominatim is rate-limited to ~1 req/s, so this is the main speed-up).
+const GEOCODE_CACHE_KEY = "tripsplit.geocode.v1";
+
+function hydrateGeocodeCache(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const raw = window.localStorage.getItem(GEOCODE_CACHE_KEY);
+    if (!raw) return;
+    const stored = JSON.parse(raw) as Record<string, Coord>;
+    for (const [k, v] of Object.entries(stored)) {
+      if (v && Number.isFinite(v.lat) && Number.isFinite(v.lon)) {
+        geocodeCache.set(k, v);
+      }
+    }
+  } catch {
+    /* ignore malformed cache */
+  }
+}
+
+function persistGeocodeCache(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const stored: Record<string, Coord> = {};
+    for (const [k, v] of geocodeCache) if (v) stored[k] = v;
+    window.localStorage.setItem(GEOCODE_CACHE_KEY, JSON.stringify(stored));
+  } catch {
+    /* ignore quota/private-mode errors */
+  }
+}
+
+hydrateGeocodeCache();
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -55,6 +88,7 @@ async function geocode(name: string): Promise<Coord | null> {
     const coord =
       Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
     geocodeCache.set(key, coord);
+    if (coord) persistGeocodeCache();
     return coord;
   } catch {
     // Cache the miss so a flaky network doesn't retry in a loop; the next page
