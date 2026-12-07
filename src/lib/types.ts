@@ -58,6 +58,7 @@ export interface Leg {
   distanceKm: number | null;
   /** Approximate duration in minutes, or null. */
   durationMinutes: number | null;
+  createdAt: string;
 }
 
 export type ExpenseCategory =
