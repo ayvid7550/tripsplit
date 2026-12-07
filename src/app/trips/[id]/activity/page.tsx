@@ -6,6 +6,7 @@ import { formatDateTime, formatRelativeTime } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
 import TripNav from "@/components/TripNav";
 import PageSkeleton from "@/components/PageSkeleton";
+import RealtimeRefresh from "@/components/RealtimeRefresh";
 
 export default function ActivityPage({
   params,
@@ -44,6 +45,7 @@ async function ActivityContent({
 
       <div className="mt-5">
         <TripNav tripId={trip.id} active="activity" />
+        <RealtimeRefresh tripId={trip.id} />
       </div>
 
       <ol className="mt-6 space-y-0">

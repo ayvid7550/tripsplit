@@ -6,6 +6,7 @@ import type { Leg, Stop } from "@/lib/types";
 import TripNav from "@/components/TripNav";
 import PageSkeleton from "@/components/PageSkeleton";
 import ConfirmSubmit from "@/components/ConfirmSubmit";
+import RealtimeRefresh from "@/components/RealtimeRefresh";
 import {
   addStopAction,
   deleteStopAction,
@@ -56,6 +57,7 @@ async function RouteContent({
       <div className="mt-5">
         <TripNav tripId={trip.id} active="route" />
       </div>
+      <RealtimeRefresh tripId={trip.id} />
 
       {error ? (
         <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">

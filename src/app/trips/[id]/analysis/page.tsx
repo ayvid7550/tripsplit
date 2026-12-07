@@ -12,6 +12,7 @@ import TripNav from "@/components/TripNav";
 import PageSkeleton from "@/components/PageSkeleton";
 import LineChart from "@/components/LineChart";
 import MemberBreakdown from "@/components/MemberBreakdown";
+import RealtimeRefresh from "@/components/RealtimeRefresh";
 import { toggleSettlementPaidAction } from "@/app/actions/trips";
 
 const CATEGORY_COLORS: Record<ExpenseCategory, string> = {
@@ -124,6 +125,7 @@ async function AnalysisContent({
 
       <div className="mt-5">
         <TripNav tripId={trip.id} active="analysis" />
+        <RealtimeRefresh tripId={trip.id} />
       </div>
 
       {error ? (
