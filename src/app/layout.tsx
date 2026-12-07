@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Instrument_Serif, Inter } from "next/font/google";
 import "./globals.css";
 import SiteHeader from "@/components/SiteHeader";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const inter = Inter({
   subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const instrumentSerif = Instrument_Serif({
+  weight: "400",
+  style: ["normal", "italic"],
   subsets: ["latin"],
+  variable: "--font-instrument-serif",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -27,7 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${inter.variable} ${instrumentSerif.variable} h-full antialiased`}
     >
       <head>
         <script
@@ -35,14 +39,60 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: `(function(){try{var t=localStorage.getItem("theme");var d=t==="dark"||(t===null&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d)}catch(e){}})()`,
           }}
         />
+        <noscript>
+          <style>{`.reveal{opacity:1!important;transform:none!important}`}</style>
+        </noscript>
       </head>
-      <body className="flex min-h-full flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      <body className="flex min-h-dvh flex-col bg-canvas text-ink">
         <SiteHeader />
         <main className="flex-1">{children}</main>
-        <footer className="border-t border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-slate-800 dark:text-slate-500">
-          TripSplit · fair splits, minimal settlement
-        </footer>
+        <SiteFooter />
       </body>
     </html>
+  );
+}
+
+function SiteFooter() {
+  return (
+    <footer className="border-t border-line bg-surface/60">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-8 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+            <span aria-hidden className="h-2 w-2 rounded-full bg-lime" />
+            TripSplit
+          </span>
+          <span className="text-xs text-muted">
+            fair splits, minimal settlement
+          </span>
+        </div>
+        <nav
+          aria-label="Project links"
+          className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted"
+        >
+          <a
+            href="https://github.com/ayvid7550/tripsplit#readme"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center transition-colors hover:text-ink"
+          >
+            Readme
+          </a>
+          <a
+            href="https://github.com/ayvid7550/tripsplit"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center transition-colors hover:text-ink"
+          >
+            GitHub
+          </a>
+          <a
+            href="/demo"
+            className="inline-flex min-h-11 items-center transition-colors hover:text-ink"
+          >
+            Demo
+          </a>
+        </nav>
+      </div>
+    </footer>
   );
 }

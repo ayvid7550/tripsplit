@@ -4,57 +4,332 @@
    add/remove `dark` on <html>. Tailwind's `dark:` variants follow that class. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-@theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-html {
-  scroll-behavior: smooth;
+/* ------------------------------------------------------------------ tokens */
+:root {
+  --canvas: #f7f6f2;
+  --surface: #ffffff;
+  --ink: #0a0b0f;
+  --muted: #5b5f66;
+  --line: #e5e2d9;
+  --cobalt: #1e3aff;
+  --cobalt-hover: #1630db;
+  --cobalt-tint: #e7eaff;
+  --lime: #cbff3c;
+  --lime-ink: #0a0b0f;
   color-scheme: light;
 }
 
 html.dark {
+  --canvas: #0a0b0f;
+  --surface: #12141a;
+  --ink: #f7f6f2;
+  --muted: #a2a6ae;
+  --line: #23262f;
+  --cobalt: #4d66ff;
+  --cobalt-hover: #6b80ff;
+  --cobalt-tint: #1a1f3d;
+  --lime: #cbff3c;
+  --lime-ink: #0a0b0f;
   color-scheme: dark;
 }
 
-body {
-  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system,
-    sans-serif;
+@theme inline {
+  --font-sans: "Helvetica Neue", Helvetica, Arial, var(--font-inter),
+    ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-instrument-serif), "Iowan Old Style",
+    "Times New Roman", serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-cobalt: var(--cobalt);
+  --color-cobalt-hover: var(--cobalt-hover);
+  --color-cobalt-tint: var(--cobalt-tint);
+  --color-lime: var(--lime);
+  --color-lime-ink: var(--lime-ink);
 }
 
-/* Leaflet + OpenStreetMap. Tiles are light by default; in dark mode invert and
-   dim them, then re-style controls/popups so the map matches the app. */
+/* -------------------------------------------------------------------- base */
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.6;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--lime);
+    color: #0a0b0f;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--cobalt);
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+
+  /* Native date/datetime controls inherit the token palette on both themes. */
+  input,
+  select,
+  textarea {
+    color-scheme: inherit;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+
+    .reveal {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- utilities */
+@utility money {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Thin cobalt rule with a lime dot — the recurring "between sections" mark. */
+@utility rule-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rule-dot::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 9999px;
+  background: var(--lime);
+}
+
+.rule-dot::after {
+  content: "";
+  width: 32px;
+  height: 1px;
+  background: color-mix(in srgb, var(--cobalt) 70%, transparent);
+}
+
+/* Large faint cobalt circle used behind hero / section blocks. */
+.blob {
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle at 35% 30%,
+    color-mix(in srgb, var(--cobalt) 24%, transparent),
+    color-mix(in srgb, var(--cobalt) 4%, transparent) 62%,
+    transparent 72%
+  );
+  filter: blur(2px);
+}
+
+/* --------------------------------------------------------------- animations */
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hero-scale {
+  from {
+    opacity: 0;
+    transform: scale(0.92) rotate(-4deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes chart-in {
+  from {
+    opacity: 0;
+    transform: scaleY(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-rise {
+    animation: hero-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .hero-scale {
+    animation: hero-scale 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .chart-in {
+    animation: chart-in 0.6s ease-out 0.1s both;
+    transform-origin: center bottom;
+  }
+
+  .reveal {
+    opacity: 0;
+    transform: translateY(18px);
+    transition:
+      opacity 0.55s ease-out,
+      transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .reveal[data-visible="true"] {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* -------------------------------------------------------------- 3D ₹ coin */
+.coin-scene {
+  perspective: 1000px;
+}
+
+.coin {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .coin {
+    animation: coin-spin 14s linear infinite;
+  }
+}
+
+@keyframes coin-spin {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(360deg);
+  }
+}
+
+.coin__face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  backface-visibility: hidden;
+  border: 2px solid color-mix(in srgb, #fff 38%, transparent);
+  background:
+    radial-gradient(
+      circle at 34% 28%,
+      color-mix(in srgb, #fff 30%, transparent),
+      transparent 46%
+    ),
+    radial-gradient(
+      circle at 50% 50%,
+      color-mix(in srgb, var(--cobalt) 82%, #fff),
+      var(--cobalt) 52%,
+      color-mix(in srgb, var(--cobalt) 62%, #000) 100%
+    );
+  box-shadow:
+    inset 0 0 0 7px color-mix(in srgb, #fff 12%, transparent),
+    inset 0 0 0 9px color-mix(in srgb, #000 12%, transparent),
+    0 26px 50px -22px color-mix(in srgb, var(--cobalt) 78%, transparent);
+}
+
+.coin__face--back {
+  transform: rotateY(180deg);
+  background:
+    radial-gradient(
+      circle at 36% 30%,
+      color-mix(in srgb, #fff 22%, transparent),
+      transparent 46%
+    ),
+    radial-gradient(
+      circle at 50% 50%,
+      color-mix(in srgb, var(--cobalt) 88%, #000),
+      color-mix(in srgb, var(--cobalt) 58%, #000) 100%
+    );
+}
+
+.coin__glyph {
+  font-family: var(--font-display);
+  color: #fff;
+  line-height: 1;
+  text-shadow: 0 2px 0 color-mix(in srgb, #000 22%, transparent);
+}
+
+.coin__ring {
+  position: absolute;
+  inset: 14%;
+  border-radius: 9999px;
+  border: 1px dashed color-mix(in srgb, var(--lime) 76%, transparent);
+}
+
+/* ------------------------------------------------------------------ Leaflet */
 .dark .leaflet-tile {
-  filter: brightness(0.7) invert(1) contrast(2.4) hue-rotate(200deg)
-    saturate(0.45) brightness(0.75);
+  filter: brightness(0.68) invert(1) contrast(2.2) hue-rotate(200deg)
+    saturate(0.4) brightness(0.72);
 }
 
 .dark .leaflet-container {
-  background: #0f172a;
+  background: #12141a;
 }
 
 .dark .leaflet-bar a,
 .dark .leaflet-container .leaflet-control-attribution {
-  background: #1e293b;
-  color: #cbd5e1;
-  border-color: #334155;
+  background: #12141a;
+  color: #a2a6ae;
+  border-color: #23262f;
 }
 
 .dark .leaflet-bar a:hover {
-  background: #334155;
+  background: #23262f;
 }
 
 .dark .leaflet-control-attribution a {
-  color: #a5b4fc;
+  color: #8b9dff;
 }
 
 .dark .leaflet-popup-content-wrapper,
 .dark .leaflet-popup-tip {
-  background: #1e293b;
-  color: #e2e8f0;
+  background: #12141a;
+  color: #f7f6f2;
 }
 
 .leaflet-container {
   font-family: inherit;
+  background: var(--canvas);
 }
