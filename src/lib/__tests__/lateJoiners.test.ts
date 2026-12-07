@@ -1,0 +1,113 @@
+import { describe, it, expect } from "vitest";
+import { isActiveOnDate, resolveIncludedMemberIds } from "../lateJoiners";
+import { makeMember } from "./factories";
+
+describe("isActiveOnDate", () => {
+  it("is active when joined before the date and never left", () => {
+    expect(
+      isActiveOnDate("2026-01-01T09:00:00.000Z", null, "2026-01-03")
+    ).toBe(true);
+  });
+
+  it("is active on the join date itself", () => {
+    expect(
+      isActiveOnDate("2026-01-03T09:00:00.000Z", null, "2026-01-03")
+    ).toBe(true);
+  });
+
+  it("is inactive before the join date", () => {
+    expect(
+      isActiveOnDate("2026-01-03T09:00:00.000Z", null, "2026-01-02")
+    ).toBe(false);
+  });
+
+  it("is inactive after the leave date", () => {
+    expect(
+      isActiveOnDate(
+        "2026-01-01T09:00:00.000Z",
+        "2026-01-04T18:00:00.000Z",
+        "2026-01-05"
+      )
+    ).toBe(false);
+  });
+
+  it("is active on the leave date itself", () => {
+    expect(
+      isActiveOnDate(
+        "2026-01-01T09:00:00.000Z",
+        "2026-01-04T18:00:00.000Z",
+        "2026-01-04"
+      )
+    ).toBe(true);
+  });
+});
+
+describe("resolveIncludedMemberIds", () => {
+  const members = [
+    makeMember("aman", { joinedAt: "2026-01-01T09:00:00.000Z" }),
+    makeMember("riya", { joinedAt: "2026-01-01T09:00:00.000Z" }),
+    makeMember("karan", { joinedAt: "2026-01-01T09:00:00.000Z" }),
+    makeMember("neha", { joinedAt: "2026-01-04T10:00:00.000Z" }), // joins Day 4
+    makeMember("sam", {
+      joinedAt: "2026-01-01T09:00:00.000Z",
+      leftAt: "2026-01-03T18:00:00.000Z", // leaves end of Day 3
+    }),
+  ];
+
+  it("auto-includes only members active on the expense date", () => {
+    expect(resolveIncludedMemberIds({ members, date: "2026-01-02" })).toEqual([
+      "aman",
+      "riya",
+      "karan",
+      "sam",
+    ]);
+    // Neha (Day 4 joiner) excluded from Day 2 expense
+    expect(
+      resolveIncludedMemberIds({ members, date: "2026-01-02" })
+    ).not.toContain("neha");
+  });
+
+  it("includes a late joiner on and after their join date", () => {
+    expect(resolveIncludedMemberIds({ members, date: "2026-01-04" })).toContain(
+      "neha"
+    );
+  });
+
+  it("excludes an early leaver after their leave date", () => {
+    expect(
+      resolveIncludedMemberIds({ members, date: "2026-01-05" })
+    ).not.toContain("sam");
+    // but includes them on their leave date
+    expect(resolveIncludedMemberIds({ members, date: "2026-01-03" })).toContain(
+      "sam"
+    );
+  });
+
+  it("admin explicit include brings a late joiner into an earlier expense", () => {
+    const result = resolveIncludedMemberIds({
+      members,
+      date: "2026-01-02",
+      explicitIncludeIds: ["neha"],
+    });
+    expect(result).toContain("neha");
+  });
+
+  it("admin explicit exclude removes an otherwise-active member", () => {
+    const result = resolveIncludedMemberIds({
+      members,
+      date: "2026-01-02",
+      explicitExcludeIds: ["aman"],
+    });
+    expect(result).not.toContain("aman");
+  });
+
+  it("explicit exclude wins over explicit include", () => {
+    const result = resolveIncludedMemberIds({
+      members,
+      date: "2026-01-02",
+      explicitIncludeIds: ["neha"],
+      explicitExcludeIds: ["neha"],
+    });
+    expect(result).not.toContain("neha");
+  });
+});
