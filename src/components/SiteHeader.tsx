@@ -17,19 +17,19 @@ export default function SiteHeader() {
         <nav className="flex items-center gap-1 text-sm font-medium text-slate-600 dark:text-slate-300">
           <Link
             href="/"
-            className="rounded-lg px-3 py-1.5 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            className="hidden rounded-lg px-3 py-1.5 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100 sm:block"
           >
             Home
           </Link>
           <Link
             href="/trips"
-            className="rounded-lg px-3 py-1.5 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            className="rounded-lg px-2.5 py-1.5 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100 sm:px-3"
           >
             Trips
           </Link>
           <Link
             href="/trips/new"
-            className="rounded-lg bg-indigo-600 px-3 py-1.5 text-white hover:bg-indigo-700"
+            className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-white hover:bg-indigo-700 sm:px-3"
           >
             New trip
           </Link>
