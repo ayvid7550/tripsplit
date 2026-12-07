@@ -349,3 +349,26 @@ html.dark {
   font-family: inherit;
   background: var(--canvas);
 }
+
+/* ------------------------------------------------------- Route loading bar */
+@keyframes ts-progress-slide {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(420%);
+  }
+}
+
+.ts-progress-bar {
+  animation: ts-progress-slide 1.15s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-progress-bar {
+    animation: none;
+    transform: none;
+    width: 100%;
+    opacity: 0.55;
+  }
+}

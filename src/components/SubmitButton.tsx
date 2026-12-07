@@ -26,7 +26,17 @@ export default function SubmitButton({
       className={className}
       aria-busy={pending}
     >
-      {pending ? pendingLabel : children}
+      {pending ? (
+        <span className="inline-flex items-center justify-center gap-2">
+          <span
+            aria-hidden
+            className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-80 motion-reduce:animate-none"
+          />
+          {pendingLabel}
+        </span>
+      ) : (
+        children
+      )}
     </button>
   );
 }

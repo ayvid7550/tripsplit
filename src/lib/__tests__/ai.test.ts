@@ -3,6 +3,7 @@ import {
   buildSuggestionsPrompt,
   generateSuggestions,
   selectSuggestionProvider,
+  stripMarkdown,
   SUGGESTIONS_NOT_CONFIGURED,
 } from "../ai";
 
@@ -18,7 +19,9 @@ describe("buildSuggestionsPrompt", () => {
     expect(prompt).toContain("Jaipur");
     expect(prompt).toContain("Delhi");
     expect(prompt).toContain("Udaipur");
-    expect(prompt).toContain("Return concise bullet points.");
+    expect(prompt).toContain("plain text only");
+    expect(prompt).toContain("no Markdown");
+    expect(prompt).toContain("no **bold**");
   });
 
   it("forbids money/cost discussion", () => {
@@ -51,6 +54,29 @@ describe("buildSuggestionsPrompt", () => {
     expect(prompt).toContain("this stop");
     expect(prompt).toContain("the trip start");
     expect(prompt).toContain("the trip destination");
+  });
+});
+
+describe("stripMarkdown", () => {
+  it("removes bold markers and headings", () => {
+    expect(stripMarkdown("**Amber Fort**\n## Food")).toBe("Amber Fort\nFood");
+    expect(stripMarkdown("__Hawa Mahal__")).toBe("Hawa Mahal");
+    expect(stripMarkdown("***Both***")).toBe("Both");
+  });
+
+  it("drops code fences, inline code and blockquotes", () => {
+    expect(stripMarkdown("```\n1. Thing\n```")).toBe("1. Thing");
+    expect(stripMarkdown("Try `dal baati`")).toBe("Try dal baati");
+    expect(stripMarkdown("> A quote")).toBe("A quote");
+  });
+
+  it("turns Markdown bullets into plain bullets and keeps line breaks", () => {
+    expect(stripMarkdown("- One\n* Two\n+ Three")).toBe("• One\n• Two\n• Three");
+  });
+
+  it("is a no-op for already plain text", () => {
+    const plain = "1. Amber Fort\n2. Hawa Mahal\n\nFood: dal baati";
+    expect(stripMarkdown(plain)).toBe(plain);
   });
 });
 
@@ -106,6 +132,42 @@ describe("generateSuggestions", () => {
       ok: false,
       message: SUGGESTIONS_NOT_CONFIGURED,
     });
+    vi.unstubAllEnvs();
+  });
+
+  it("strips Markdown from provider output before returning it", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    { text: "**Amber Fort**\n## Food\n- Dal baati" },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      )
+    );
+
+    const result = await generateSuggestions({
+      stopName: "Jaipur",
+      origin: "Delhi",
+      destination: "Udaipur",
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      text: "Amber Fort\nFood\n• Dal baati",
+    });
+    vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
 });

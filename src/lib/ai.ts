@@ -73,7 +73,38 @@ export function buildSuggestionsPrompt(input: SuggestionInput): string {
   const origin = clean(input.origin) || "the trip start";
   const destination = clean(input.destination) || "the trip destination";
 
-  return `Suggest 3 places to visit and 2 local foods for ${stop} on a trip from ${origin} to ${destination}. Return concise bullet points. Do not discuss money or costs.`;
+  return [
+    `Suggest 3 places to visit and 2 local foods for ${stop} on a trip from ${origin} to ${destination}.`,
+    "Return plain text only: no Markdown, no **bold**, no headings, no code blocks, no tables.",
+    "Put each suggestion on its own line, starting with a simple number and a period.",
+    "Keep it concise. Do not discuss money or costs.",
+  ].join(" ");
+}
+
+/**
+ * Defensive cleanup for provider output. Even with the plain-text instruction,
+ * models sometimes return Markdown; strip the common markers so the UI shows
+ * readable text instead of literal `**` or `#`.
+ */
+export function stripMarkdown(text: string): string {
+  let out = text.replace(/\r\n/g, "\n");
+  // Code fences: drop the fence markers, keep the content.
+  out = out.replace(/```[a-zA-Z0-9_-]*\n?/g, "");
+  out = out.replace(/```/g, "");
+  // Inline code.
+  out = out.replace(/`([^`\n]+)`/g, "$1");
+  // Headings and blockquotes.
+  out = out.replace(/^\s{0,3}#{1,6}\s+/gm, "");
+  out = out.replace(/^\s{0,3}>\s?/gm, "");
+  // Bold / bold-italic.
+  out = out.replace(/\*\*\*(.+?)\*\*\*/g, "$1");
+  out = out.replace(/\*\*(.+?)\*\*/g, "$1");
+  out = out.replace(/__(.+?)__/g, "$1");
+  // Markdown bullets become a plain bullet character.
+  out = out.replace(/^\s*[-*+]\s+/gm, "• ");
+  // Collapse excess blank lines.
+  out = out.replace(/\n{3,}/g, "\n\n");
+  return out.trim();
 }
 
 interface GeminiResponse {
@@ -199,15 +230,16 @@ export async function generateSuggestions(
     const data: unknown = await response.json();
     const text =
       config.provider === "gemini" ? readGeminiText(data) : readOpenAiText(data);
+    const cleaned = stripMarkdown(text);
 
-    if (!text) {
+    if (!cleaned) {
       return {
         ok: false,
         message: "The AI provider returned an empty response. Please try again.",
       };
     }
 
-    return { ok: true, text };
+    return { ok: true, text: cleaned };
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
       return {
