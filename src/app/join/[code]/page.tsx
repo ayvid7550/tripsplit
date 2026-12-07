@@ -1,0 +1,62 @@
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { getBackend } from "@/lib/store";
+import { joinTripAction } from "@/app/actions/trips";
+import PageSkeleton from "@/components/PageSkeleton";
+
+export const metadata = { title: "Join a trip" };
+
+export default function JoinPage({
+  params,
+}: {
+  params: Promise<{ code: string }>;
+}) {
+  return (
+    <div className="mx-auto w-full max-w-md px-4 py-16">
+      <Suspense fallback={<PageSkeleton />}>
+        <JoinContent params={params} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function JoinContent({ params }: { params: Promise<{ code: string }> }) {
+  const { code } = await params;
+  await connection();
+  const trip = await getBackend().getTripByJoinCode(code);
+  if (!trip) notFound();
+
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700">
+        You&apos;re invited
+      </span>
+      <h1 className="mt-4 text-2xl font-bold text-slate-900">{trip.name}</h1>
+      <p className="mt-1 text-sm text-slate-600">
+        {trip.origin} → {trip.destination}
+      </p>
+      <p className="mt-1 text-xs text-slate-400">Join code: {trip.joinCode}</p>
+
+      <form action={joinTripAction} className="mt-6 space-y-3">
+        <input type="hidden" name="code" value={trip.joinCode} />
+        <input
+          name="name"
+          required
+          autoFocus
+          placeholder="Your name"
+          className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+        />
+        <button
+          type="submit"
+          className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 font-semibold text-white hover:bg-indigo-700"
+        >
+          Join trip
+        </button>
+      </form>
+      <p className="mt-3 text-center text-xs text-slate-400">
+        No signup needed — you&apos;ll join as a member.
+      </p>
+    </div>
+  );
+}

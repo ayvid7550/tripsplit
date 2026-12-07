@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getBackend } from "@/lib/store";
+import { canManageTrip, setSessionMember } from "@/lib/session";
 import type { Currency, Role } from "@/lib/types";
 
 function text(formData: FormData, key: string): string {
@@ -41,6 +42,10 @@ export async function createTripAction(formData: FormData): Promise<void> {
     adminName,
   });
 
+  const members = await backend.listMembers(trip.id);
+  const admin = members.find((m) => m.role === "admin");
+  if (admin) await setSessionMember(trip.id, admin.id);
+
   revalidatePath("/trips");
   redirect(`/trips/${trip.id}`);
 }
@@ -59,7 +64,8 @@ export async function joinTripAction(formData: FormData): Promise<void> {
     err("/", `No trip found with join code “${code}”.`);
   }
 
-  await backend.addMember(trip.id, { name, role: "member" });
+  const member = await backend.addMember(trip.id, { name, role: "member" });
+  await setSessionMember(trip.id, member.id);
   revalidatePath(`/trips/${trip.id}`);
   redirect(`/trips/${trip.id}`);
 }
@@ -72,6 +78,9 @@ export async function addMemberAction(formData: FormData): Promise<void> {
   if (!tripId || !name) {
     err(`/trips/${tripId}`, "Member name is required.");
   }
+  if (!(await canManageTrip(tripId))) {
+    err(`/trips/${tripId}`, "Only the trip admin can add members.");
+  }
 
   await getBackend().addMember(tripId, { name, role });
   revalidatePath(`/trips/${tripId}`);
@@ -82,6 +91,10 @@ export async function markLeftAction(formData: FormData): Promise<void> {
   const tripId = text(formData, "tripId");
   const memberId = text(formData, "memberId");
   const left = text(formData, "left") === "true";
+
+  if (!(await canManageTrip(tripId))) {
+    err(`/trips/${tripId}`, "Only the trip admin can change members.");
+  }
 
   await getBackend().updateMember(memberId, {
     leftAt: left ? new Date().toISOString() : null,
@@ -95,6 +108,10 @@ export async function setRoleAction(formData: FormData): Promise<void> {
   const memberId = text(formData, "memberId");
   const role = text(formData, "role") as Role;
 
+  if (!(await canManageTrip(tripId))) {
+    err(`/trips/${tripId}`, "Only the trip admin can change roles.");
+  }
+
   await getBackend().updateMember(memberId, { role });
   revalidatePath(`/trips/${tripId}`);
   redirect(`/trips/${tripId}`);
@@ -103,6 +120,10 @@ export async function setRoleAction(formData: FormData): Promise<void> {
 export async function closeTripAction(formData: FormData): Promise<void> {
   const tripId = text(formData, "tripId");
   const status = text(formData, "status") === "closed" ? "closed" : "active";
+
+  if (!(await canManageTrip(tripId))) {
+    err(`/trips/${tripId}`, "Only the trip admin can change trip settings.");
+  }
 
   await getBackend().updateTrip(tripId, {
     status: status as "active" | "closed",

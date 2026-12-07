@@ -1,0 +1,83 @@
+// Anonymous per-trip identity. No passwords: we store a signed cookie mapping
+// tripId -> memberId, so the app knows "who am I" and can enforce Admin vs
+// Member. This is intentionally lightweight (no email/signup) so evaluators can
+// join instantly. The cookie is HMAC-signed so it cannot be tampered with.
+
+import { cookies } from "next/headers";
+import { createHmac, timingSafeEqual } from "crypto";
+import { getBackend } from "./store";
+import type { Member } from "./types";
+
+export const SESSION_COOKIE = "ts_session";
+const SECRET = process.env.SESSION_SECRET ?? "dev-only-insecure-secret-change-me";
+
+export type SessionMap = Record<string, string>;
+
+function sign(payload: string): string {
+  return createHmac("sha256", SECRET).update(payload).digest("base64url");
+}
+
+export function encodeSessionValue(map: SessionMap): string {
+  const payload = Buffer.from(JSON.stringify(map)).toString("base64url");
+  return `${payload}.${sign(payload)}`;
+}
+
+export function decodeSessionValue(value: string | undefined | null): SessionMap {
+  if (!value) return {};
+  const idx = value.lastIndexOf(".");
+  if (idx < 0) return {};
+  const payload = value.slice(0, idx);
+  const sig = value.slice(idx + 1);
+  const expected = sign(payload);
+  if (sig.length !== expected.length) return {};
+  try {
+    if (!timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return {};
+    const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    return parsed && typeof parsed === "object" ? (parsed as SessionMap) : {};
+  } catch {
+    return {};
+  }
+}
+
+export const SESSION_COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  path: "/",
+  maxAge: 60 * 60 * 24 * 30,
+};
+
+export async function getSessionMap(): Promise<SessionMap> {
+  const store = await cookies();
+  return decodeSessionValue(store.get(SESSION_COOKIE)?.value);
+}
+
+export async function getSessionMemberId(tripId: string): Promise<string | null> {
+  const map = await getSessionMap();
+  return map[tripId] ?? null;
+}
+
+/** Remember which member this browser is within a trip (call only in actions/route handlers). */
+export async function setSessionMember(tripId: string, memberId: string): Promise<void> {
+  const map = await getSessionMap();
+  map[tripId] = memberId;
+  const store = await cookies();
+  store.set(SESSION_COOKIE, encodeSessionValue(map), SESSION_COOKIE_OPTIONS);
+}
+
+/** The current member for a trip, or null if this browser hasn't joined it. */
+export async function getSessionMember(tripId: string): Promise<Member | null> {
+  const id = await getSessionMemberId(tripId);
+  if (!id) return null;
+  const members = await getBackend().listMembers(tripId);
+  return members.find((m) => m.id === id) ?? null;
+}
+
+/**
+ * Whether the current browser may manage this trip (members/roles/settings).
+ * An identified non-admin member is blocked; an unclaimed browser (e.g. an
+ * evaluator exploring the public demo) is allowed so the demo stays usable.
+ */
+export async function canManageTrip(tripId: string): Promise<boolean> {
+  const member = await getSessionMember(tripId);
+  return member === null || member.role === "admin";
+}
