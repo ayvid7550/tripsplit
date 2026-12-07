@@ -7,6 +7,15 @@ join late or leave early.
 
 Built for the **GDG IIT Patna × Hack2Skill "TripSplit" hackathon**.
 
+## Live demo
+
+- **App:** https://tripsplit-sage-three.vercel.app
+- **Demo trip:** https://tripsplit-sage-three.vercel.app/demo (pre-filled "Rajasthan Trip")
+- **Source:** https://github.com/ayvid7550/tripsplit
+
+No signup needed — open the demo (or create a trip) and you're the admin of that
+trip. Data persists to Supabase.
+
 ## Overview
 
 Group trips are fun to plan and painful to settle. TripSplit solves both halves
@@ -46,6 +55,8 @@ in one app:
   typical trips).
 
 ### Extra features
+
+All of the following are live on the deployed site.
 
 - **Deterministic integer-cents money** — all amounts are integer cents
   end-to-end; no floating-point money math anywhere.
@@ -112,6 +123,18 @@ in one app:
   immediately.
 - **Responsive, mobile-first UI** — a clean Tailwind design that works on
   phones (where trip members actually are).
+
+## Screenshots
+
+| Home | Trip overview |
+| --- | --- |
+| ![Home page](docs/screenshots/home.png) | ![Trip overview with invite + members](docs/screenshots/trip.png) |
+
+| Route + map | Expenses & live balances |
+| --- | --- |
+| ![Multi-stop route with map](docs/screenshots/route.png) | ![Expense tracking with live balances](docs/screenshots/expenses.png) |
+
+![End-of-trip analysis and settlement](docs/screenshots/analysis.png)
 
 ## Tech stack
 
@@ -186,16 +209,16 @@ integer-cents settlement before it reaches Resend.
 Secrets are never committed. `.env.example` is committed; `.env.local` and real
 values are gitignored.
 
-> **Note:** this environment has no Supabase credentials, so the app ships with
-> the in-memory backend active. The Supabase backend and SQL migrations
-> (`supabase/migrations/`) are complete and dormant — they activate once real
-> keys are added. Apply the migrations in order; `0003_extras.sql` adds the UPI
-> and settlement-progress columns, `0004_realtime.sql` publishes the trip
-> tables on the `supabase_realtime` publication (idempotent), and
-> `0005_member_email.sql` adds the optional member `email` column used by the
-> settlement email feature. Realtime must also
-> be enabled for the project/tables in the Supabase dashboard (Database →
-> Replication). Without it, pages still sync on refresh and navigation.
+> **Live deployment:** the app runs on **Supabase (Postgres)** with Next.js Server
+> Actions on **Vercel**, and the demo trip is seeded via
+> `supabase/seed_demo.sql`. To run against Supabase yourself, apply the
+> migrations in order (`0001`–`0005`) and set `DATA_BACKEND=supabase` plus the
+> Supabase keys; otherwise it falls back to the in-memory backend. `0003_extras.sql`
+> adds the UPI + settlement-progress columns, `0004_realtime.sql` publishes the
+> trip tables for Realtime, and `0005_member_email.sql` adds the optional member
+> `email` column. Realtime must also be enabled for the project/tables in the
+> Supabase dashboard (Database → Replication); without it pages still sync on
+> refresh and navigation.
 
 ## How the late-joiner / early-leaver logic works
 
@@ -261,10 +284,12 @@ supabase/migrations/        # Postgres schema + RLS (for later provisioning)
 
 ## Demo trip
 
-The memory backend seeds a demo **Rajasthan Trip** (Delhi → Jaipur → Pushkar →
-Udaipur, Day 1–6) with members Aman (admin), Riya, Karan, and Neha (who joins on
-Day 4). It includes a hotel booking, a cab, a dinner, a scooter rental, and a
-city tour, so the late-joiner rule and settlement are immediately demonstrable.
+Open **`/demo`** (https://tripsplit-sage-three.vercel.app/demo) to land on a
+pre-filled **Rajasthan Trip** (Delhi → Jaipur → Pushkar → Udaipur, Day 1–6) with
+Aman (admin), Riya, Karan, and Neha (who joins on Day 4). It includes a hotel
+booking, a cab, a dinner, a scooter rental, and a city tour, so the late-joiner
+rule and settlement are immediately demonstrable. The demo is seeded in Supabase
+by `supabase/seed_demo.sql`, and the in-memory backend seeds it on first run.
 
 ## Testing
 
