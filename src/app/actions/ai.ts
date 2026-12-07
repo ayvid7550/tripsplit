@@ -1,6 +1,12 @@
 "use server";
 
-import { generateSuggestions, type SuggestionResponse } from "@/lib/ai";
+import {
+  generateSuggestions,
+  selectSuggestionProvider,
+  SUGGESTIONS_NOT_CONFIGURED,
+  type SuggestionResponse,
+} from "@/lib/ai";
+import { checkAiRateLimit } from "@/lib/aiRateLimit";
 
 function text(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -18,6 +24,17 @@ export async function suggestStopAction(
   const stopName = text(formData, "stopName");
   if (!stopName) {
     return { ok: false, message: "Add a stop name first." };
+  }
+
+  // No key => no external call, so don't consume a rate-limit slot.
+  if (!selectSuggestionProvider()) {
+    return { ok: false, message: SUGGESTIONS_NOT_CONFIGURED };
+  }
+
+  // Protect the shared free-tier key before any provider request.
+  const limit = await checkAiRateLimit();
+  if (!limit.allowed) {
+    return { ok: false, message: limit.message };
   }
 
   return generateSuggestions({

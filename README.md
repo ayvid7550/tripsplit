@@ -73,7 +73,9 @@ All of the following are live on the deployed site.
   only: the model is never given, asked for, or trusted with money. Enabled by
   `GEMINI_API_KEY` (preferred) or `OPENAI_API_KEY`; calls are time-boxed (~8s)
   and fail gracefully. With no key, the UI shows a friendly "not configured"
-  message instead.
+  message instead. To protect a shared free-tier key, suggestions are
+  rate-limited (per-browser interval + daily cap, per-IP burst, global
+  hourly/daily ceilings) and cached per browser for 24 hours.
 - **Email settlement (optional)** — members can optionally save an email when
   joining (or edit it on the trip page). On the analysis page, "Email settlement
   to me" sends a plain-text summary (trip name, total, and each "X pays Y ₹…"
