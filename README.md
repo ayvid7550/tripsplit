@@ -57,6 +57,20 @@ in one app:
 - **Settlement progress tracking** — mark each planned payment as paid
   ("Paid ✓") and see a "x of y payments settled" progress bar. This is tracking
   only; balances and the debt-simplified plan stay derived from the expenses.
+- **Activity timeline** — an Activity tab derives a newest-first feed from
+  existing timestamps (trip created, members joined/left, stops added, expenses
+  added) with per-event icons and relative + absolute times. No extra schema and
+  no money math: it reads the timestamps already on each record.
+- **Live updates (Supabase Realtime)** — when the public Supabase env vars are
+  set, a small client component subscribes to `postgres_changes` on the trip,
+  members, stops, legs, and expenses tables and calls `router.refresh()`
+  (debounced). Without Supabase credentials it is a no-op, so the in-memory
+  backend still syncs on navigation/refresh.
+- **Route map** — the Route tab plots the stops on an interactive
+  Leaflet + OpenStreetMap map (no API key) with numbered markers and a polyline
+  in route order. Stop names are geocoded client-side via Nominatim with caching
+  and graceful failure: unresolved stops are listed instead of blocking the
+  page. Falls back to a plain map placeholder when there are no stops.
 - **Expense editing** — edit any logged expense (title, amount, category, date,
   payer, split type, participants, fixed flag) from the expenses list. The add
   form is reused in edit mode, so late-joiner and exact-split validation still
@@ -91,8 +105,11 @@ in one app:
 - **Next.js 16.5** (App Router, React 19, TypeScript) — Server Components for
   reads, Server Actions for writes.
 - **Tailwind CSS 4** — styling (no `tailwind.config.js`).
+- **Leaflet + OpenStreetMap** — route map, with Nominatim geocoding (no API
+  key). Loaded client-side only.
 - **Supabase** (Postgres) — persistence + auth target; implemented as a
-  secondary, env-gated backend (see below).
+  secondary, env-gated backend (see below). Its Realtime channel powers live
+  page refreshes when public keys are configured.
 - **Vitest** — unit tests for the pure money/split/settlement logic.
 - **npm** — package manager.
 
@@ -128,14 +145,16 @@ variable that matters locally is:
 | ----------------- | -------------------------------------------------------- | --------- |
 | `DATA_BACKEND`    | `"memory"` (default) or `"supabase"`                     | `memory`  |
 
-Supabase variables are only used when `DATA_BACKEND=supabase`:
+Supabase variables are used when `DATA_BACKEND=supabase` (persistence); the two
+`NEXT_PUBLIC_*` values additionally enable client-side Realtime updates on the
+trip pages, even on the in-memory backend:
 
 | Variable                     | Description                                |
 | ---------------------------- | ------------------------------------------ |
 | `SUPABASE_URL`               | Supabase project URL (server-only)         |
 | `SUPABASE_SERVICE_ROLE_KEY`  | Service-role key (**never expose publicly**) |
-| `NEXT_PUBLIC_SUPABASE_URL`   | Public URL (for future client usage)       |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public anon key                           |
+| `NEXT_PUBLIC_SUPABASE_URL`   | Public URL (persistence + Realtime)        |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public anon key (persistence + Realtime) |
 
 Secrets are never committed. `.env.example` is committed; `.env.local` and real
 values are gitignored.
@@ -144,7 +163,10 @@ values are gitignored.
 > the in-memory backend active. The Supabase backend and SQL migrations
 > (`supabase/migrations/`) are complete and dormant — they activate once real
 > keys are added. Apply the migrations in order; `0003_extras.sql` adds the UPI
-> and settlement-progress columns used by the features above.
+> and settlement-progress columns, and `0004_realtime.sql` publishes the trip
+> tables on the `supabase_realtime` publication (idempotent). Realtime must also
+> be enabled for the project/tables in the Supabase dashboard (Database →
+> Replication). Without it, pages still sync on refresh and navigation.
 
 ## How the late-joiner / early-leaver logic works
 
@@ -199,6 +221,7 @@ src/lib/settlementProgress.ts # paid-payment keys + progress helpers
 src/lib/upi.ts              # UPI deep-link builder (INR only)
 src/lib/legs.ts             # route-leg reconciliation
 src/lib/labels.ts           # display labels/formatting
+src/lib/activity.ts         # activity feed derived from record timestamps
 src/lib/store/              # DataBackend (memory + supabase) + selector
 src/lib/__tests__/          # Vitest tests for the pure logic
 src/app/                    # App Router pages + Server Actions
@@ -224,4 +247,5 @@ early-leaver exclusion, partial splits, payer-also-in-split (no self-payment),
 circular-debt minimization, analytics (cumulative spend, running balances ending
 at final nets, late-joiner timing, transparency breakdown), UPI deep-link
 building (including encoding and INR/amount guards), settlement progress key
-toggling, and the full store CRUD + demo seed invariants.
+toggling, the activity feed (ordering, deterministic ties, empty trips, the
+left-member note), and the full store CRUD + demo seed invariants.
