@@ -32,7 +32,14 @@ export const SUGGESTIONS_NOT_CONFIGURED =
 
 const TIMEOUT_MS = 8000;
 
-const GEMINI_MODEL = "gemini-2.0-flash";
+const GEMINI_MODELS = [
+  // Try current models first, then fall back. A 404 from Gemini means the model
+  // is not available for this API key/version, so we walk the list.
+  "gemini-2.5-flash",
+  "gemini-2.0-flash",
+  "gemini-1.5-flash",
+  "gemini-flash-latest",
+];
 const OPENAI_MODEL = "gpt-4o-mini";
 
 type EnvLike = Record<string, string | undefined>;
@@ -98,20 +105,45 @@ async function callGemini(
   prompt: string,
   signal: AbortSignal
 ): Promise<Response> {
-  return fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(
-      apiKey
-    )}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { maxOutputTokens: 400 },
-      }),
-      signal,
+  let lastResponse: Response | null = null;
+
+  for (const model of GEMINI_MODELS) {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+        apiKey
+      )}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { maxOutputTokens: 400 },
+        }),
+        signal,
+      }
+    );
+
+    // 404 => this model isn't available for the key; try the next candidate.
+    if (response.status === 404) {
+      lastResponse = response;
+      continue;
     }
-  );
+    return response;
+  }
+
+  // All candidates 404'd — return the last so the caller can report it.
+  return lastResponse as Response;
+}
+
+/** Best-effort human-readable detail from a provider error body. */
+async function readErrorDetail(response: Response): Promise<string> {
+  try {
+    const data = (await response.json()) as { error?: { message?: string } };
+    const message = data?.error?.message;
+    return typeof message === "string" ? message.slice(0, 180) : "";
+  } catch {
+    return "";
+  }
 }
 
 async function callOpenAi(
@@ -155,9 +187,12 @@ export async function generateSuggestions(
         : await callOpenAi(config.apiKey, prompt, controller.signal);
 
     if (!response.ok) {
+      const detail = await readErrorDetail(response);
       return {
         ok: false,
-        message: `The AI provider returned an error (${response.status}). Please try again later.`,
+        message: `The AI provider returned an error (${response.status}${
+          detail ? `: ${detail}` : ""
+        }). Please try again later.`,
       };
     }
 
