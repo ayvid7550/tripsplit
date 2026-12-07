@@ -10,6 +10,7 @@ import { getSessionMember } from "@/lib/session";
 import type { Member } from "@/lib/types";
 import TripNav from "@/components/TripNav";
 import PageSkeleton from "@/components/PageSkeleton";
+import ConfirmSubmit from "@/components/ConfirmSubmit";
 import {
   addMemberAction,
   closeTripAction,
@@ -100,12 +101,16 @@ async function TripDetail({
               name="status"
               value={trip.status === "closed" ? "active" : "closed"}
             />
-            <button
-              type="submit"
+            <ConfirmSubmit
+              message={
+                trip.status === "closed"
+                  ? "Reopen this trip?"
+                  : "Close this trip? You can reopen it later."
+              }
               className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               {trip.status === "closed" ? "Reopen trip" : "Close trip"}
-            </button>
+            </ConfirmSubmit>
           </form>
         ) : null}
       </div>

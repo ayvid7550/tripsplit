@@ -1,13 +1,31 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { Member, SplitType } from "@/lib/types";
+import type { Expense, Member, SplitType } from "@/lib/types";
 import { resolveIncludedMemberIds } from "@/lib/lateJoiners";
-import { toCents } from "@/lib/money";
+import { fromCents, toCents } from "@/lib/money";
 import { CATEGORY_LABELS, EXPENSE_CATEGORIES } from "@/lib/labels";
-import { addExpenseAction } from "@/app/actions/expenses";
+import {
+  addExpenseAction,
+  updateExpenseAction,
+} from "@/app/actions/expenses";
 
 type Override = "include" | "exclude";
+
+function initialOverrides(expense?: Expense): Record<string, Override> {
+  const overrides: Record<string, Override> = {};
+  for (const id of expense?.explicitIncludeIds ?? []) overrides[id] = "include";
+  for (const id of expense?.explicitExcludeIds ?? []) overrides[id] = "exclude";
+  return overrides;
+}
+
+function initialExactInputs(expense?: Expense): Record<string, string> {
+  const inputs: Record<string, string> = {};
+  for (const [id, cents] of Object.entries(expense?.exactAmounts ?? {})) {
+    inputs[id] = fromCents(cents);
+  }
+  return inputs;
+}
 
 const INPUT_CLASSES =
   "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400";
@@ -20,15 +38,24 @@ export default function ExpenseForm({
   tripId,
   members,
   defaultDate,
+  expense,
 }: {
   tripId: string;
   members: Member[];
   defaultDate: string;
+  /** When provided, the form edits this expense instead of adding a new one. */
+  expense?: Expense;
 }) {
-  const [splitType, setSplitType] = useState<SplitType>("equal");
-  const [date, setDate] = useState(defaultDate);
-  const [overrides, setOverrides] = useState<Record<string, Override>>({});
-  const [exactInputs, setExactInputs] = useState<Record<string, string>>({});
+  const [splitType, setSplitType] = useState<SplitType>(
+    expense?.splitType ?? "equal"
+  );
+  const [date, setDate] = useState(expense?.date ?? defaultDate);
+  const [overrides, setOverrides] = useState<Record<string, Override>>(() =>
+    initialOverrides(expense)
+  );
+  const [exactInputs, setExactInputs] = useState<Record<string, string>>(() =>
+    initialExactInputs(expense)
+  );
   const [error, setError] = useState<string | null>(null);
 
   const autoIds = useMemo(
@@ -117,11 +144,18 @@ export default function ExpenseForm({
 
   return (
     <form
-      action={addExpenseAction}
+      action={expense ? updateExpenseAction : addExpenseAction}
       onSubmit={handleSubmit}
-      className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      className={`space-y-4 rounded-2xl border bg-white p-5 shadow-sm dark:bg-slate-900 ${
+        expense
+          ? "border-2 border-indigo-300 dark:border-indigo-700"
+          : "border border-slate-200 dark:border-slate-800"
+      }`}
     >
       <input type="hidden" name="tripId" value={tripId} />
+      {expense ? (
+        <input type="hidden" name="expenseId" value={expense.id} />
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
@@ -129,6 +163,7 @@ export default function ExpenseForm({
           <input
             name="title"
             required
+            defaultValue={expense?.title}
             placeholder="e.g. Dinner in Jaipur"
             className={INPUT_CLASSES}
           />
@@ -139,6 +174,7 @@ export default function ExpenseForm({
             name="amount"
             required
             inputMode="decimal"
+            defaultValue={expense ? fromCents(expense.amountCents) : undefined}
             placeholder="e.g. 2400"
             className={INPUT_CLASSES}
           />
@@ -148,7 +184,11 @@ export default function ExpenseForm({
       <div className="grid gap-4 sm:grid-cols-3">
         <div>
           <label className={LABEL_CLASSES}>Category</label>
-          <select name="category" className={SELECT_CLASSES}>
+          <select
+            name="category"
+            defaultValue={expense?.category ?? "stay"}
+            className={SELECT_CLASSES}
+          >
             {EXPENSE_CATEGORIES.map((c) => (
               <option key={c} value={c}>
                 {CATEGORY_LABELS[c]}
@@ -169,7 +209,14 @@ export default function ExpenseForm({
         </div>
         <div>
           <label className={LABEL_CLASSES}>Paid by</label>
-          <select name="paidByMemberId" className={SELECT_CLASSES}>
+          <select
+            name="paidByMemberId"
+            defaultValue={
+              expense?.paidByMemberId ??
+              (members.find((m) => m.role === "admin")?.id ?? members[0]?.id)
+            }
+            className={SELECT_CLASSES}
+          >
             {members.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name}
@@ -288,6 +335,7 @@ export default function ExpenseForm({
           type="checkbox"
           name="isFixedCost"
           value="true"
+          defaultChecked={expense?.isFixedCost ?? false}
           className="h-4 w-4 rounded border-slate-300 text-indigo-600 dark:border-slate-600 dark:bg-slate-950"
         />
         Fixed / inherent cost known up front
@@ -303,7 +351,7 @@ export default function ExpenseForm({
         type="submit"
         className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 font-semibold text-white hover:bg-indigo-700"
       >
-        Add expense
+        {expense ? "Save changes" : "Add expense"}
       </button>
     </form>
   );

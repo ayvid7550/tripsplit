@@ -25,8 +25,32 @@ function expensesRoute(tripId: string): string {
   return `/trips/${tripId}/expenses`;
 }
 
-export async function addExpenseAction(formData: FormData): Promise<void> {
-  const tripId = text(formData, "tripId");
+function fail(tripId: string, message: string): never {
+  redirect(`${expensesRoute(tripId)}?error=${encodeURIComponent(message)}`);
+}
+
+interface ExpenseFields {
+  title: string;
+  amountCents: number;
+  category: ExpenseCategory;
+  date: string;
+  paidByMemberId: string;
+  splitType: SplitType;
+  exactAmounts: Record<string, number>;
+  explicitIncludeIds: string[];
+  explicitExcludeIds: string[];
+  isFixedCost: boolean;
+}
+
+/**
+ * Validate and normalise an expense form. Shared by create and edit so both
+ * paths enforce identical rules (including exact-split totals and the
+ * late-joiner participant check). Redirects with a friendly message on error.
+ */
+async function parseExpenseFields(
+  formData: FormData,
+  tripId: string
+): Promise<ExpenseFields> {
   const title = text(formData, "title");
   const amountRaw = text(formData, "amount");
   const category = (text(formData, "category") || "other") as ExpenseCategory;
@@ -36,32 +60,17 @@ export async function addExpenseAction(formData: FormData): Promise<void> {
   const isFixedCost = text(formData, "isFixedCost") === "true";
 
   if (!tripId || !title || !amountRaw || !date || !paidByMemberId) {
-    redirect(
-      `${expensesRoute(tripId)}?error=${encodeURIComponent(
-        "Missing required expense fields."
-      )}`
-    );
-    return;
+    fail(tripId, "Missing required expense fields.");
   }
 
   let amountCents: number;
   try {
     amountCents = toCents(amountRaw);
   } catch {
-    redirect(
-      `${expensesRoute(tripId)}?error=${encodeURIComponent(
-        `Invalid amount: “${amountRaw}”.`
-      )}`
-    );
-    return;
+    fail(tripId, `Invalid amount: “${amountRaw}”.`);
   }
   if (amountCents <= 0) {
-    redirect(
-      `${expensesRoute(tripId)}?error=${encodeURIComponent(
-        "Amount must be greater than zero."
-      )}`
-    );
-    return;
+    fail(tripId, "Amount must be greater than zero.");
   }
 
   const backend = getBackend();
@@ -72,12 +81,7 @@ export async function addExpenseAction(formData: FormData): Promise<void> {
     try {
       parsed = rawExact ? JSON.parse(rawExact) : {};
     } catch {
-      redirect(
-        `${expensesRoute(tripId)}?error=${encodeURIComponent(
-          "Invalid exact-split data."
-        )}`
-      );
-      return;
+      fail(tripId, "Invalid exact-split data.");
     }
 
     const exactAmounts: Record<string, number> = {};
@@ -85,26 +89,19 @@ export async function addExpenseAction(formData: FormData): Promise<void> {
       try {
         exactAmounts[memberId] = toCents(raw);
       } catch {
-        redirect(
-          `${expensesRoute(tripId)}?error=${encodeURIComponent(
-            "Invalid exact-split amount."
-          )}`
-        );
-        return;
+        fail(tripId, "Invalid exact-split amount.");
       }
     }
 
     const sum = Object.values(exactAmounts).reduce((a, b) => a + b, 0);
     if (sum !== amountCents) {
-      redirect(
-        `${expensesRoute(tripId)}?error=${encodeURIComponent(
-          `Exact split sums to ${sum / 100}, but the total is ${amountCents / 100}.`
-        )}`
+      fail(
+        tripId,
+        `Exact split sums to ${sum / 100}, but the total is ${amountCents / 100}.`
       );
-      return;
     }
 
-    await backend.addExpense(tripId, {
+    return {
       title,
       amountCents,
       category,
@@ -112,46 +109,76 @@ export async function addExpenseAction(formData: FormData): Promise<void> {
       paidByMemberId,
       splitType,
       exactAmounts,
+      explicitIncludeIds: [],
+      explicitExcludeIds: [],
       isFixedCost,
-    });
-  } else {
-    const explicitIncludeIds = splitCsv(formData, "explicitIncludeIds");
-    const explicitExcludeIds = splitCsv(formData, "explicitExcludeIds");
-
-    // Reject an equal split with no participants (e.g. everyone excluded, or all
-    // members inactive on the expense date) so it can never create a shareless
-    // expense that breaks balances at read time.
-    const members = await backend.listMembers(tripId);
-    const included = resolveIncludedMemberIds({
-      members,
-      date,
-      explicitIncludeIds,
-      explicitExcludeIds,
-    });
-    if (included.length === 0) {
-      redirect(
-        `${expensesRoute(tripId)}?error=${encodeURIComponent(
-          "Select at least one person to split this expense with."
-        )}`
-      );
-      return;
-    }
-
-    await backend.addExpense(tripId, {
-      title,
-      amountCents,
-      category,
-      date,
-      paidByMemberId,
-      splitType,
-      explicitIncludeIds,
-      explicitExcludeIds,
-      isFixedCost,
-    });
+    };
   }
+
+  const explicitIncludeIds = splitCsv(formData, "explicitIncludeIds");
+  const explicitExcludeIds = splitCsv(formData, "explicitExcludeIds");
+
+  // Reject an equal split with no participants (e.g. everyone excluded, or all
+  // members inactive on the expense date) so it can never create a shareless
+  // expense that breaks balances at read time.
+  const members = await backend.listMembers(tripId);
+  const included = resolveIncludedMemberIds({
+    members,
+    date,
+    explicitIncludeIds,
+    explicitExcludeIds,
+  });
+  if (included.length === 0) {
+    fail(tripId, "Select at least one person to split this expense with.");
+  }
+
+  return {
+    title,
+    amountCents,
+    category,
+    date,
+    paidByMemberId,
+    splitType,
+    exactAmounts: {},
+    explicitIncludeIds,
+    explicitExcludeIds,
+    isFixedCost,
+  };
+}
+
+export async function addExpenseAction(formData: FormData): Promise<void> {
+  const tripId = text(formData, "tripId");
+  const fields = await parseExpenseFields(formData, tripId);
+
+  await getBackend().addExpense(tripId, fields);
 
   revalidatePath(expensesRoute(tripId));
   revalidatePath(`/trips/${tripId}`);
+  redirect(expensesRoute(tripId));
+}
+
+export async function updateExpenseAction(formData: FormData): Promise<void> {
+  const tripId = text(formData, "tripId");
+  const expenseId = text(formData, "expenseId");
+
+  if (!expenseId) {
+    fail(tripId, "Missing expense to update.");
+  }
+
+  const fields = await parseExpenseFields(formData, tripId);
+  const backend = getBackend();
+  const existing = (await backend.listExpenses(tripId)).find(
+    (e) => e.id === expenseId
+  );
+  if (!existing) {
+    fail(tripId, "Expense not found.");
+  }
+
+  await backend.updateExpense(expenseId, fields);
+
+  revalidatePath(expensesRoute(tripId));
+  revalidatePath(`/trips/${tripId}`);
+  revalidatePath(`/trips/${tripId}/analysis`);
   redirect(expensesRoute(tripId));
 }
 

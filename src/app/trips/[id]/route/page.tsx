@@ -5,6 +5,7 @@ import { formatDateTime, toLocalDateTimeInput, TRAVEL_MODE_LABELS, TRAVEL_MODES 
 import type { Leg, Stop } from "@/lib/types";
 import TripNav from "@/components/TripNav";
 import PageSkeleton from "@/components/PageSkeleton";
+import ConfirmSubmit from "@/components/ConfirmSubmit";
 import {
   addStopAction,
   deleteStopAction,
@@ -203,12 +204,12 @@ function StopRow({
             <form action={deleteStopAction}>
               <input type="hidden" name="tripId" value={tripId} />
               <input type="hidden" name="stopId" value={stop.id} />
-              <button
-                type="submit"
+              <ConfirmSubmit
+                message={`Delete the stop “${stop.name}”? This also removes its travel legs.`}
                 className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:border-slate-700 dark:text-rose-400 dark:hover:bg-rose-950/50"
               >
                 Delete
-              </button>
+              </ConfirmSubmit>
             </form>
           </div>
         </div>

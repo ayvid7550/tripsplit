@@ -8,6 +8,7 @@ import type { Expense, Member } from "@/lib/types";
 import TripNav from "@/components/TripNav";
 import PageSkeleton from "@/components/PageSkeleton";
 import ExpenseForm from "@/components/ExpenseForm";
+import ConfirmSubmit from "@/components/ConfirmSubmit";
 import { deleteExpenseAction } from "@/app/actions/expenses";
 
 export default function ExpensesPage({
@@ -15,7 +16,7 @@ export default function ExpensesPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; edit?: string }>;
 }) {
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8">
@@ -31,14 +32,15 @@ async function ExpensesContent({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; edit?: string }>;
 }) {
-  const [{ id }, { error }] = await Promise.all([params, searchParams]);
+  const [{ id }, { error, edit }] = await Promise.all([params, searchParams]);
   const data = await getTripFull(id);
   if (!data) notFound();
 
   const { trip, members, expenses } = data;
   const balances = computeNetBalances(members, expenses);
+  const editing = edit ? expenses.find((e) => e.id === edit) : undefined;
 
   return (
     <>
@@ -61,15 +63,27 @@ async function ExpensesContent({
 
       <LiveBalances members={members} balances={balances} currency={trip.currency} />
 
-      <section className="mt-8">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-          Add expense
-        </h2>
+      <section id="expense-form" className="mt-8 scroll-mt-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            {editing ? "Edit expense" : "Add expense"}
+          </h2>
+          {editing ? (
+            <a
+              href={`/trips/${trip.id}/expenses`}
+              className="text-sm font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+            >
+              Cancel edit
+            </a>
+          ) : null}
+        </div>
         <div className="mt-3">
           <ExpenseForm
+            key={editing?.id ?? "new"}
             tripId={trip.id}
             members={members}
             defaultDate={trip.startDate}
+            expense={editing}
           />
         </div>
       </section>
@@ -208,19 +222,25 @@ function ExpenseRow({
             {splitSummary}
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="text-lg font-bold text-slate-900 dark:text-slate-100">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <span className="mr-1 text-lg font-bold text-slate-900 dark:text-slate-100">
             {formatMoney(expense.amountCents, currency)}
           </span>
+          <a
+            href={`/trips/${tripId}/expenses?edit=${expense.id}#expense-form`}
+            className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            Edit
+          </a>
           <form action={deleteExpenseAction}>
             <input type="hidden" name="tripId" value={tripId} />
             <input type="hidden" name="expenseId" value={expense.id} />
-            <button
-              type="submit"
+            <ConfirmSubmit
+              message={`Delete “${expense.title}”? This cannot be undone.`}
               className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:border-slate-700 dark:text-rose-400 dark:hover:bg-rose-950/50"
             >
               Delete
-            </button>
+            </ConfirmSubmit>
           </form>
         </div>
       </div>
