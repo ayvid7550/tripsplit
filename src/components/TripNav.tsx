@@ -82,7 +82,7 @@ export default function TripNav({
               {isActive ? (
                 <span
                   aria-hidden
-                  className="h-1.5 w-1.5 rounded-full bg-lime"
+                  className="tab-in absolute inset-x-3 bottom-1 h-0.5 rounded-full bg-lime"
                 />
               ) : null}
               {tab.label}
@@ -117,7 +117,7 @@ export default function TripNav({
                   {isActive ? (
                     <span
                       aria-hidden
-                      className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-lime"
+                      className="tab-in absolute inset-x-4 top-0 h-0.5 rounded-full bg-lime"
                     />
                   ) : null}
                   <span
