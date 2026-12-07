@@ -62,6 +62,7 @@ async function TripList() {
         <Link
           key={trip.id}
           href={`/trips/${trip.id}`}
+          prefetch={false}
           className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-300 hover:shadow dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-700"
         >
           <div className="flex items-start justify-between">

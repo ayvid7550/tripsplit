@@ -23,6 +23,7 @@ export default function SiteHeader() {
           </Link>
           <Link
             href="/trips"
+            prefetch={false}
             className="rounded-lg px-2.5 py-1.5 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-slate-100 sm:px-3"
           >
             Trips

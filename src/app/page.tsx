@@ -50,6 +50,7 @@ export default function Home({
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link
             href="/demo"
+            prefetch={false}
             className="w-full rounded-xl bg-indigo-600 px-6 py-3 text-center font-semibold text-white shadow-sm hover:bg-indigo-700 sm:w-auto"
           >
             Explore the demo trip

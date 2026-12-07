@@ -25,6 +25,7 @@ export default function TripNav({
           <Link
             key={tab.key}
             href={tab.href(tripId)}
+            prefetch={false}
             className={`whitespace-nowrap rounded-lg px-4 py-1.5 text-sm font-medium transition-colors ${
               isActive
                 ? "bg-indigo-600 text-white"
