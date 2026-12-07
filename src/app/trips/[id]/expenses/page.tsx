@@ -42,8 +42,10 @@ async function ExpensesContent({
 
   return (
     <>
-      <h1 className="text-2xl font-bold text-slate-900">Expenses</h1>
-      <p className="mt-1 text-sm text-slate-500">
+      <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+        Expenses
+      </h1>
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
         {trip.name} · {expenses.length} expense{expenses.length === 1 ? "" : "s"}
       </p>
 
@@ -52,7 +54,7 @@ async function ExpensesContent({
       </div>
 
       {error ? (
-        <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+        <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
           {error}
         </p>
       ) : null}
@@ -60,7 +62,9 @@ async function ExpensesContent({
       <LiveBalances members={members} balances={balances} currency={trip.currency} />
 
       <section className="mt-8">
-        <h2 className="text-lg font-semibold text-slate-900">Add expense</h2>
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+          Add expense
+        </h2>
         <div className="mt-3">
           <ExpenseForm
             tripId={trip.id}
@@ -71,9 +75,11 @@ async function ExpensesContent({
       </section>
 
       <section className="mt-8">
-        <h2 className="text-lg font-semibold text-slate-900">All expenses</h2>
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+          All expenses
+        </h2>
         {expenses.length === 0 ? (
-          <div className="mt-3 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+          <div className="mt-3 rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
             No expenses yet — add your first one above.
           </div>
         ) : (
@@ -104,37 +110,41 @@ function LiveBalances({
   currency: Parameters<typeof formatMoney>[1];
 }) {
   return (
-    <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h2 className="font-semibold text-slate-900">Live balances</h2>
-      <p className="mt-0.5 text-xs text-slate-500">
+    <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <h2 className="font-semibold text-slate-900 dark:text-slate-100">
+        Live balances
+      </h2>
+      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
         Positive = owed money · negative = owes money
       </p>
-      <ul className="mt-3 divide-y divide-slate-100">
+      <ul className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
         {members.map((m) => {
           const b = balances.find((x) => x.memberId === m.id);
           const net = b?.netCents ?? 0;
           return (
             <li key={m.id} className="flex items-center justify-between py-2.5">
               <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
                   {m.name.slice(0, 1).toUpperCase()}
                 </div>
-                <span className="text-sm font-medium text-slate-800">{m.name}</span>
+                <span className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                  {m.name}
+                </span>
               </div>
               <div className="text-right">
                 <p
                   className={`text-sm font-semibold ${
                     net > 0
-                      ? "text-emerald-600"
+                      ? "text-emerald-600 dark:text-emerald-400"
                       : net < 0
-                        ? "text-rose-600"
-                        : "text-slate-400"
+                        ? "text-rose-600 dark:text-rose-400"
+                        : "text-slate-400 dark:text-slate-500"
                   }`}
                 >
                   {net >= 0 ? "+" : "−"}
                   {formatMoney(Math.abs(net), currency)}
                 </p>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-slate-400 dark:text-slate-500">
                   paid {formatMoney(b?.paidCents ?? 0, currency)} · share{" "}
                   {formatMoney(b?.owedCents ?? 0, currency)}
                 </p>
@@ -175,27 +185,31 @@ function ExpenseRow({
         })();
 
   return (
-    <li className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <li className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-semibold text-slate-900">{expense.title}</h3>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+            <h3 className="font-semibold text-slate-900 dark:text-slate-100">
+              {expense.title}
+            </h3>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
               {CATEGORY_LABELS[expense.category]}
             </span>
             {expense.isFixedCost ? (
-              <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600">
+              <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-300">
                 fixed
               </span>
             ) : null}
           </div>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             {formatDate(expense.date)} · paid by {memberName(expense.paidByMemberId)}
           </p>
-          <p className="mt-1 text-xs text-slate-500">{splitSummary}</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {splitSummary}
+          </p>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-lg font-bold text-slate-900">
+          <span className="text-lg font-bold text-slate-900 dark:text-slate-100">
             {formatMoney(expense.amountCents, currency)}
           </span>
           <form action={deleteExpenseAction}>
@@ -203,7 +217,7 @@ function ExpenseRow({
             <input type="hidden" name="expenseId" value={expense.id} />
             <button
               type="submit"
-              className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+              className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:border-slate-700 dark:text-rose-400 dark:hover:bg-rose-950/50"
             >
               Delete
             </button>

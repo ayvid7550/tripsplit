@@ -13,6 +13,9 @@ import {
   updateStopAction,
 } from "@/app/actions/stops";
 
+const INPUT_CLASSES =
+  "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400";
+
 export default function RoutePage({
   params,
   searchParams,
@@ -44,8 +47,8 @@ async function RouteContent({
 
   return (
     <>
-      <h1 className="text-2xl font-bold text-slate-900">Route</h1>
-      <p className="mt-1 text-sm text-slate-500">
+      <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Route</h1>
+      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
         {trip.origin} → {trip.destination} · {stops.length} stops
       </p>
 
@@ -54,14 +57,16 @@ async function RouteContent({
       </div>
 
       {error ? (
-        <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+        <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
           {error}
         </p>
       ) : null}
 
       {stops.length === 0 ? (
-        <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-          <p className="text-slate-500">No stops yet — add the first one below.</p>
+        <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-900">
+          <p className="text-slate-500 dark:text-slate-400">
+            No stops yet — add the first one below.
+          </p>
         </div>
       ) : (
         <ol className="mt-6">
@@ -107,7 +112,7 @@ function StopRow({
         <StopMarker index={index} />
         <form
           action={updateStopAction}
-          className="mb-4 flex-1 rounded-2xl border-2 border-indigo-300 bg-white p-4 shadow-sm"
+          className="mb-4 flex-1 rounded-2xl border-2 border-indigo-300 bg-white p-4 shadow-sm dark:border-indigo-700 dark:bg-slate-900"
         >
           <input type="hidden" name="tripId" value={tripId} />
           <input type="hidden" name="stopId" value={stop.id} />
@@ -133,12 +138,14 @@ function StopRow({
             />
           </div>
           <div className="mt-3">
-            <label className="mb-1 block text-sm font-medium text-slate-700">Notes</label>
+            <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+              Notes
+            </label>
             <textarea
               name="notes"
               defaultValue={stop.notes}
               rows={2}
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
           </div>
           <div className="mt-3 flex gap-2">
@@ -150,7 +157,7 @@ function StopRow({
             </button>
             <a
               href={`/trips/${tripId}/route`}
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               Cancel
             </a>
@@ -163,19 +170,25 @@ function StopRow({
   return (
     <div className="relative flex gap-3">
       <StopMarker index={index} />
-      <div className="mb-4 flex-1 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="mb-4 flex-1 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h3 className="font-semibold text-slate-900">{stop.name}</h3>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <h3 className="font-semibold text-slate-900 dark:text-slate-100">
+              {stop.name}
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               {stop.arrivalAt ? `Arrive ${formatDateTime(stop.arrivalAt)}` : "No arrival time"}
               {stop.departureAt ? ` · Depart ${formatDateTime(stop.departureAt)}` : ""}
             </p>
             {stop.stayHours != null ? (
-              <p className="text-xs text-slate-400">Stay: {stop.stayHours}h</p>
+              <p className="text-xs text-slate-400 dark:text-slate-500">
+                Stay: {stop.stayHours}h
+              </p>
             ) : null}
             {stop.notes ? (
-              <p className="mt-2 text-sm text-slate-600">{stop.notes}</p>
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+                {stop.notes}
+              </p>
             ) : null}
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -183,7 +196,7 @@ function StopRow({
             <MoveButton tripId={tripId} stopId={stop.id} direction="down" disabled={index === count - 1} />
             <a
               href={`/trips/${tripId}/route?edit=${stop.id}`}
-              className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+              className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               Edit
             </a>
@@ -192,7 +205,7 @@ function StopRow({
               <input type="hidden" name="stopId" value={stop.id} />
               <button
                 type="submit"
-                className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+                className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:border-slate-700 dark:text-rose-400 dark:hover:bg-rose-950/50"
               >
                 Delete
               </button>
@@ -211,12 +224,12 @@ function StopMarker({ index }: { index: number }) {
         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
           index === 0
             ? "bg-indigo-600 text-white"
-            : "bg-indigo-100 text-indigo-700"
+            : "bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
         }`}
       >
         {index + 1}
       </div>
-      <div className="w-px flex-1 bg-slate-200" />
+      <div className="w-px flex-1 bg-slate-200 dark:bg-slate-800" />
     </div>
   );
 }
@@ -240,7 +253,7 @@ function MoveButton({
       <button
         type="submit"
         disabled={disabled}
-        className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+        className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
       >
         {direction === "up" ? "↑" : "↓"}
       </button>
@@ -260,19 +273,19 @@ function LegRow({
   toName: string;
 }) {
   return (
-    <div className="mb-4 ml-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-3">
+    <div className="mb-4 ml-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/60">
       <form action={setLegAction} className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="tripId" value={tripId} />
         <input type="hidden" name="legId" value={leg.id} />
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-slate-500">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             {fromName} → {toName}
           </p>
           <div className="mt-1 flex flex-wrap gap-2">
             <select
               name="mode"
               defaultValue={leg.mode}
-              className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
+              className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             >
               {TRAVEL_MODES.map((m) => (
                 <option key={m} value={m}>
@@ -284,13 +297,13 @@ function LegRow({
               name="notes"
               defaultValue={leg.notes}
               placeholder="Notes (optional)"
-              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
+              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
           </div>
         </div>
         <button
           type="submit"
-          className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-900"
+          className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600"
         >
           Save leg
         </button>
@@ -301,20 +314,20 @@ function LegRow({
 
 function AddStopForm({ tripId, stops }: { tripId: string; stops: Stop[] }) {
   return (
-    <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <h3 className="font-semibold text-slate-900">Add a stop</h3>
+    <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <h3 className="font-semibold text-slate-900 dark:text-slate-100">Add a stop</h3>
       <form action={addStopAction} className="mt-3 space-y-3">
         <input type="hidden" name="tripId" value={tripId} />
         <div className="grid gap-3 sm:grid-cols-2">
           <LabeledInput label="Name" name="name" placeholder="e.g. Ajmer" />
           <div>
-            <label className="mb-1 block text-sm font-medium text-slate-700">
+            <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
               Insert after
             </label>
             <select
               name="afterStopId"
               defaultValue=""
-              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              className={INPUT_CLASSES}
             >
               <option value="">Add at the end</option>
               {stops.map((s) => (
@@ -353,13 +366,15 @@ function LabeledInput({
 }) {
   return (
     <div>
-      <label className="mb-1 block text-sm font-medium text-slate-700">{label}</label>
+      <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+        {label}
+      </label>
       <input
         name={name}
         type={type}
         defaultValue={defaultValue}
         placeholder={placeholder}
-        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+        className={INPUT_CLASSES}
       />
     </div>
   );

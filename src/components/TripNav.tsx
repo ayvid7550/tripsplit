@@ -17,7 +17,7 @@ export default function TripNav({
   active: TripTab;
 }) {
   return (
-    <nav className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+    <nav className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-800 dark:bg-slate-900">
       {TABS.map((tab) => {
         const isActive = tab.key === active;
         return (
@@ -27,7 +27,7 @@ export default function TripNav({
             className={`whitespace-nowrap rounded-lg px-4 py-1.5 text-sm font-medium transition-colors ${
               isActive
                 ? "bg-indigo-600 text-white"
-                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100"
             }`}
           >
             {tab.label}

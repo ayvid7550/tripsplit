@@ -11,8 +11,10 @@ export default function TripsPage() {
     <div className="mx-auto w-full max-w-5xl px-4 py-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Your trips</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+            Your trips
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Plan routes, track expenses, and settle up.
           </p>
         </div>
@@ -36,10 +38,12 @@ async function TripList() {
 
   if (trips.length === 0) {
     return (
-      <div className="mt-10 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+      <div className="mt-10 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-900">
         <div className="text-3xl">🧳</div>
-        <h2 className="mt-3 font-semibold text-slate-900">No trips yet</h2>
-        <p className="mt-1 text-sm text-slate-500">
+        <h2 className="mt-3 font-semibold text-slate-900 dark:text-slate-100">
+          No trips yet
+        </h2>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Create your first trip to get started.
         </p>
         <Link
@@ -58,31 +62,33 @@ async function TripList() {
         <Link
           key={trip.id}
           href={`/trips/${trip.id}`}
-          className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-300 hover:shadow"
+          className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-300 hover:shadow dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-700"
         >
           <div className="flex items-start justify-between">
-            <h2 className="font-semibold text-slate-900 group-hover:text-indigo-700">
+            <h2 className="font-semibold text-slate-900 group-hover:text-indigo-700 dark:text-slate-100 dark:group-hover:text-indigo-300">
               {trip.name}
             </h2>
             <span
               className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                 trip.status === "closed"
-                  ? "bg-slate-100 text-slate-600"
-                  : "bg-emerald-50 text-emerald-700"
+                  ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                  : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
               }`}
             >
               {trip.status === "closed" ? "Closed" : "Active"}
             </span>
           </div>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             {trip.origin} → {trip.destination}
           </p>
-          <p className="mt-2 text-xs text-slate-400">
+          <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">
             {formatDate(trip.startDate)} – {formatDate(trip.endDate)}
           </p>
-          <p className="mt-3 text-xs font-medium text-slate-500">
+          <p className="mt-3 text-xs font-medium text-slate-500 dark:text-slate-400">
             Join code:{" "}
-            <span className="font-mono text-indigo-600">{trip.joinCode}</span>
+            <span className="font-mono text-indigo-600 dark:text-indigo-400">
+              {trip.joinCode}
+            </span>
           </p>
         </Link>
       ))}

@@ -53,29 +53,33 @@ async function TripDetail({ params }: { params: Promise<{ id: string }> }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold text-slate-900">{trip.name}</h1>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+              {trip.name}
+            </h1>
             <span
               className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
                 trip.status === "closed"
-                  ? "bg-slate-100 text-slate-600"
-                  : "bg-emerald-50 text-emerald-700"
+                  ? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                  : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
               }`}
             >
               {trip.status === "closed" ? "Closed" : "Active"}
             </span>
           </div>
-          <p className="mt-1 text-slate-600">
+          <p className="mt-1 text-slate-600 dark:text-slate-400">
             {trip.origin} → {trip.destination}
           </p>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {formatDate(trip.startDate)} – {formatDate(trip.endDate)} ·{" "}
             {trip.currency}
           </p>
           {me ? (
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
               You are{" "}
-              <span className="font-medium text-slate-700">{me.name}</span> ·{" "}
-              {ROLE_LABELS[me.role]}
+              <span className="font-medium text-slate-700 dark:text-slate-300">
+                {me.name}
+              </span>{" "}
+              · {ROLE_LABELS[me.role]}
             </p>
           ) : null}
         </div>
@@ -89,7 +93,7 @@ async function TripDetail({ params }: { params: Promise<{ id: string }> }) {
             />
             <button
               type="submit"
-              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               {trip.status === "closed" ? "Reopen trip" : "Close trip"}
             </button>
@@ -143,12 +147,14 @@ function StatCard({
   return (
     <Link
       href={href}
-      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-300"
+      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-700"
     >
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+      <p className="text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
         {label}
       </p>
-      <p className="mt-1 text-2xl font-bold text-slate-900">{value}</p>
+      <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">
+        {value}
+      </p>
     </Link>
   );
 }
@@ -163,7 +169,7 @@ function InviteCard({
   qrDataUrl: string;
 }) {
   return (
-    <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
       <div className="flex flex-wrap items-center gap-5">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -171,19 +177,21 @@ function InviteCard({
           alt={`QR code to join the trip (code ${joinCode})`}
           width={120}
           height={120}
-          className="h-28 w-28 rounded-lg border border-slate-200 bg-white p-1"
+          className="h-28 w-28 rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-700"
         />
         <div className="min-w-0 flex-1">
-          <h2 className="font-semibold text-slate-900">Invite people</h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <h2 className="font-semibold text-slate-900 dark:text-slate-100">
+            Invite people
+          </h2>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             Share this link or let them scan the QR code. New members join with
             their name — no signup needed.
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <code className="max-w-full truncate rounded-lg bg-slate-100 px-2 py-1 text-xs text-slate-700">
+            <code className="max-w-full truncate rounded-lg bg-slate-100 px-2 py-1 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">
               {joinUrl}
             </code>
-            <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">
+            <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">
               Code: {joinCode}
             </span>
           </div>
@@ -207,41 +215,45 @@ function MembersSection({
   return (
     <section className="mt-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-slate-900">Members</h2>
-        <div className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-sm text-indigo-700">
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+          Members
+        </h2>
+        <div className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-sm text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-300">
           Join code: <span className="font-mono font-semibold">{joinCode}</span>
         </div>
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <ul className="divide-y divide-slate-100">
+      <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
           {members.map((member) => (
             <li
               key={member.id}
               className="flex flex-wrap items-center gap-3 px-4 py-3"
             >
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
                 {member.name.slice(0, 1).toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="font-medium text-slate-900">{member.name}</span>
+                  <span className="font-medium text-slate-900 dark:text-slate-100">
+                    {member.name}
+                  </span>
                   <span
                     className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                       member.role === "admin"
-                        ? "bg-amber-50 text-amber-700"
-                        : "bg-slate-100 text-slate-600"
+                        ? "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
+                        : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
                     }`}
                   >
                     {ROLE_LABELS[member.role]}
                   </span>
                   {member.leftAt ? (
-                    <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700">
+                    <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
                       Left
                     </span>
                   ) : null}
                 </div>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-400 dark:text-slate-500">
                   Joined {formatDateTime(member.joinedAt)}
                   {member.leftAt ? ` · Left ${formatDateTime(member.leftAt)}` : ""}
                 </p>
@@ -259,7 +271,7 @@ function MembersSection({
                     />
                     <button
                       type="submit"
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                     >
                       {member.leftAt ? "Mark active" : "Mark left"}
                     </button>
@@ -274,7 +286,7 @@ function MembersSection({
                     />
                     <button
                       type="submit"
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                     >
                       {member.role === "admin" ? "Make member" : "Make admin"}
                     </button>
@@ -286,18 +298,18 @@ function MembersSection({
         </ul>
 
         {canManage ? (
-          <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-3">
+          <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-3 dark:border-slate-800 dark:bg-slate-950/40">
             <form action={addMemberAction} className="flex flex-wrap gap-2">
               <input type="hidden" name="tripId" value={tripId} />
               <input
                 name="name"
                 placeholder="New member name"
-                className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400"
               />
               <select
                 name="role"
                 defaultValue="member"
-                className="rounded-lg border border-slate-300 px-2 py-2 text-sm"
+                className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               >
                 <option value="member">Member</option>
                 <option value="admin">Admin</option>
@@ -311,7 +323,7 @@ function MembersSection({
             </form>
           </div>
         ) : (
-          <div className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
+          <div className="border-t border-slate-100 px-4 py-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
             Only a trip admin can manage members and settings.
           </div>
         )}

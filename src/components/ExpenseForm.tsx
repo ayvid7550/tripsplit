@@ -9,6 +9,13 @@ import { addExpenseAction } from "@/app/actions/expenses";
 
 type Override = "include" | "exclude";
 
+const INPUT_CLASSES =
+  "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400";
+const LABEL_CLASSES =
+  "mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300";
+const SELECT_CLASSES =
+  "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
+
 export default function ExpenseForm({
   tripId,
   members,
@@ -112,45 +119,36 @@ export default function ExpenseForm({
     <form
       action={addExpenseAction}
       onSubmit={handleSubmit}
-      className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+      className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
     >
       <input type="hidden" name="tripId" value={tripId} />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">
-            Title
-          </label>
+          <label className={LABEL_CLASSES}>Title</label>
           <input
             name="title"
             required
             placeholder="e.g. Dinner in Jaipur"
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+            className={INPUT_CLASSES}
           />
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">
-            Amount
-          </label>
+          <label className={LABEL_CLASSES}>Amount</label>
           <input
             name="amount"
             required
             inputMode="decimal"
             placeholder="e.g. 2400"
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+            className={INPUT_CLASSES}
           />
         </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">
-            Category
-          </label>
-          <select
-            name="category"
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-          >
+          <label className={LABEL_CLASSES}>Category</label>
+          <select name="category" className={SELECT_CLASSES}>
             {EXPENSE_CATEGORIES.map((c) => (
               <option key={c} value={c}>
                 {CATEGORY_LABELS[c]}
@@ -159,26 +157,19 @@ export default function ExpenseForm({
           </select>
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">
-            Date
-          </label>
+          <label className={LABEL_CLASSES}>Date</label>
           <input
             name="date"
             type="date"
             required
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            className={SELECT_CLASSES}
           />
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">
-            Paid by
-          </label>
-          <select
-            name="paidByMemberId"
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-          >
+          <label className={LABEL_CLASSES}>Paid by</label>
+          <select name="paidByMemberId" className={SELECT_CLASSES}>
             {members.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name}
@@ -189,9 +180,7 @@ export default function ExpenseForm({
       </div>
 
       <div>
-        <label className="mb-1 block text-sm font-medium text-slate-700">
-          Split type
-        </label>
+        <label className={LABEL_CLASSES}>Split type</label>
         <div className="flex gap-2">
           {(["equal", "exact"] as const).map((t) => (
             <button
@@ -201,7 +190,7 @@ export default function ExpenseForm({
               className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
                 splitType === t
                   ? "bg-indigo-600 text-white"
-                  : "border border-slate-300 text-slate-600 hover:bg-slate-50"
+                  : "border border-slate-300 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
               }`}
             >
               {t === "equal" ? "Equal split" : "Exact amounts"}
@@ -211,8 +200,8 @@ export default function ExpenseForm({
       </div>
 
       {splitType === "equal" ? (
-        <div className="rounded-xl border border-slate-200 p-3">
-          <p className="text-xs text-slate-500">
+        <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Auto-included based on join/leave dates. Toggle to override.
           </p>
           <ul className="mt-2 grid gap-1 sm:grid-cols-2">
@@ -221,21 +210,23 @@ export default function ExpenseForm({
               const overridden = overrides[m.id] !== undefined;
               return (
                 <li key={m.id}>
-                  <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50">
+                  <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/60">
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggle(m.id)}
-                      className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                      className="h-4 w-4 rounded border-slate-300 text-indigo-600 dark:border-slate-600 dark:bg-slate-950"
                     />
-                    <span className="text-sm text-slate-800">{m.name}</span>
+                    <span className="text-sm text-slate-800 dark:text-slate-200">
+                      {m.name}
+                    </span>
                     {m.leftAt ? (
-                      <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-600">
+                      <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-600 dark:bg-rose-950/50 dark:text-rose-300">
                         left
                       </span>
                     ) : null}
                     {overridden ? (
-                      <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
+                      <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
                         {overrides[m.id]}
                       </span>
                     ) : null}
@@ -257,14 +248,16 @@ export default function ExpenseForm({
           <input type="hidden" name="splitType" value="equal" />
         </div>
       ) : (
-        <div className="rounded-xl border border-slate-200 p-3">
-          <p className="text-xs text-slate-500">
+        <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Enter each person&apos;s exact share.
           </p>
           <ul className="mt-2 space-y-1">
             {members.map((m) => (
               <li key={m.id} className="flex items-center gap-2">
-                <span className="w-28 text-sm text-slate-800">{m.name}</span>
+                <span className="w-28 text-sm text-slate-800 dark:text-slate-200">
+                  {m.name}
+                </span>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -276,7 +269,7 @@ export default function ExpenseForm({
                       [m.id]: e.target.value,
                     }))
                   }
-                  className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                  className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
                 />
               </li>
             ))}
@@ -290,18 +283,18 @@ export default function ExpenseForm({
         </div>
       )}
 
-      <label className="flex items-center gap-2 text-sm text-slate-600">
+      <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
         <input
           type="checkbox"
           name="isFixedCost"
           value="true"
-          className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+          className="h-4 w-4 rounded border-slate-300 text-indigo-600 dark:border-slate-600 dark:bg-slate-950"
         />
         Fixed / inherent cost known up front
       </label>
 
       {error ? (
-        <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+        <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
           {error}
         </p>
       ) : null}

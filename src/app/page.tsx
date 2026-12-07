@@ -33,14 +33,16 @@ export default function Home({
   return (
     <div className="mx-auto w-full max-w-5xl px-4">
       <section className="py-16 text-center sm:py-20">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-300">
           ✈️ Group trips, minus the money drama
         </span>
-        <h1 className="mx-auto mt-5 max-w-2xl text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
+        <h1 className="mx-auto mt-5 max-w-2xl text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl dark:text-slate-100">
           Plan the trip. Split the bill.{" "}
-          <span className="text-indigo-600">Settle in seconds.</span>
+          <span className="text-indigo-600 dark:text-indigo-400">
+            Settle in seconds.
+          </span>
         </h1>
-        <p className="mx-auto mt-4 max-w-xl text-lg text-slate-600">
+        <p className="mx-auto mt-4 max-w-xl text-lg text-slate-600 dark:text-slate-400">
           TripSplit is a collaborative trip planner with multi-stop routes,
           smart expense splitting (late joiners and early leavers included), and
           a fair, minimal settlement plan at the end.
@@ -54,7 +56,7 @@ export default function Home({
           </Link>
           <Link
             href="/trips/new"
-            className="w-full rounded-xl border border-slate-300 bg-white px-6 py-3 text-center font-semibold text-slate-800 hover:bg-slate-50 sm:w-auto"
+            className="w-full rounded-xl border border-slate-300 bg-white px-6 py-3 text-center font-semibold text-slate-800 hover:bg-slate-50 sm:w-auto dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             Create a trip
           </Link>
@@ -65,11 +67,15 @@ export default function Home({
         {FEATURES.map((f) => (
           <div
             key={f.title}
-            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
           >
             <div className="text-2xl">{f.icon}</div>
-            <h2 className="mt-3 font-semibold text-slate-900">{f.title}</h2>
-            <p className="mt-1 text-sm leading-relaxed text-slate-600">{f.body}</p>
+            <h2 className="mt-3 font-semibold text-slate-900 dark:text-slate-100">
+              {f.title}
+            </h2>
+            <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+              {f.body}
+            </p>
           </div>
         ))}
       </section>
@@ -89,26 +95,26 @@ async function JoinSection({
   const { error } = await searchParams;
   return (
     <section className="mx-auto mb-16 max-w-md">
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900">
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
           Joining a trip?
         </h2>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
           Enter the join code your friend shared with you.
         </p>
         <form action={joinTripAction} className="mt-4 space-y-3">
           <input
             name="code"
             placeholder="Join code (e.g. RAJ123)"
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:ring-indigo-900/60"
           />
           <input
             name="name"
             placeholder="Your name"
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:ring-indigo-900/60"
           />
           {error ? (
-            <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
               {error}
             </p>
           ) : null}

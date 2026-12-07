@@ -41,8 +41,9 @@ in one app:
 - **Exact rounding** — split amounts always sum exactly to the expense total.
 - **Live balances** — each person's running net balance at any point.
 - **End-of-trip analysis & settlement** — total cost, per-person spend,
-  category-wise breakdown, day-wise trend, paid-vs-consumed, and a debt-simplified
-  transaction plan (minimal on typical trips).
+  category-wise breakdown, day-wise trend, balance-over-time and cumulative-spend
+  charts, paid-vs-consumed, and a debt-simplified transaction plan (minimal on
+  typical trips).
 
 ### Extra features
 
@@ -55,6 +56,16 @@ in one app:
   their mode).
 - **Hand-rolled SVG/CSS charts** — no chart library, so no dependency or peer
   issues.
+- **Balance-over-time & cumulative-spend charts** — an SVG line chart shows each
+  member's running net balance day by day (with a legend), plus how trip spend
+  accumulates over the trip.
+- **Transparency breakdown** — every paid-vs-consumed row expands to show the
+  exact expenses behind a member's balance: title, date, their share, and who
+  paid. Derived from the same split logic as settlement, so the numbers always
+  agree.
+- **Dark mode** — a header toggle switches the whole app between light and dark,
+  persists the choice in `localStorage`, and respects `prefers-color-scheme` on
+  first load (with an inline script to avoid a flash).
 - **Seeded demo trip** — a pre-filled "Rajasthan Trip" (Delhi → Jaipur →
   Pushkar → Udaipur) with a late joiner, so evaluators can explore everything
   immediately.
@@ -168,6 +179,7 @@ src/lib/money.ts            # integer-cents parse/format helpers
 src/lib/splits.ts           # equal + exact split computation
 src/lib/lateJoiners.ts      # membership-at-date + auto include/exclude
 src/lib/settlement.ts       # net balances + minimized transactions
+src/lib/analytics.ts        # running-balance series + per-member breakdowns
 src/lib/legs.ts             # route-leg reconciliation
 src/lib/labels.ts           # display labels/formatting
 src/lib/store/              # DataBackend (memory + supabase) + selector
@@ -192,4 +204,6 @@ npm test
 The test suite covers: integer-cents parsing/formatting, equal-split exact
 rounding, exact split (including rejection on mismatch), late-joiner inclusion,
 early-leaver exclusion, partial splits, payer-also-in-split (no self-payment),
-circular-debt minimization, and the full store CRUD + demo seed invariants.
+circular-debt minimization, analytics (cumulative spend, running balances ending
+at final nets, late-joiner timing, transparency breakdown), and the full store
+CRUD + demo seed invariants.
