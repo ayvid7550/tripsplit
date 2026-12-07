@@ -1,0 +1,375 @@
+// Supabase (Postgres) backend. Env-gated and DORMANT until real credentials are
+// added: it is only selected when DATA_BACKEND=supabase AND SUPABASE_URL /
+// SUPABASE_SERVICE_ROLE_KEY are present. The app runs on the in-memory backend
+// by default. See supabase/migrations/0001_init.sql for the schema + RLS.
+
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Expense, Leg, Member, Stop, Trip } from "../types";
+import type {
+  AddExpenseInput,
+  AddMemberInput,
+  AddStopInput,
+  CreateTripInput,
+  DataBackend,
+  UpdateExpenseInput,
+  UpdateLegInput,
+  UpdateMemberInput,
+  UpdateStopInput,
+  UpdateTripInput,
+} from "./types";
+
+function isConfigured(): boolean {
+  return Boolean(
+    process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
+  );
+}
+
+let client: SupabaseClient | null = null;
+
+function getClient(): SupabaseClient {
+  if (!isConfigured()) {
+    throw new Error("Supabase backend is not configured (missing SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY)");
+  }
+  if (!client) {
+    client = createClient(
+      process.env.SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      { auth: { persistSession: false } }
+    );
+  }
+  return client;
+}
+
+// Row mappers (snake_case -> camelCase domain types).
+function mapTrip(row: Record<string, unknown>): Trip {
+  return {
+    id: row.id as string,
+    name: row.name as string,
+    origin: row.origin as string,
+    destination: row.destination as string,
+    startDate: row.start_date as string,
+    endDate: row.end_date as string,
+    currency: row.currency as Trip["currency"],
+    joinCode: row.join_code as string,
+    status: row.status as Trip["status"],
+    createdAt: row.created_at as string,
+  };
+}
+
+function mapMember(row: Record<string, unknown>): Member {
+  return {
+    id: row.id as string,
+    tripId: row.trip_id as string,
+    name: row.name as string,
+    role: row.role as Member["role"],
+    joinedAt: row.joined_at as string,
+    leftAt: (row.left_at as string | null) ?? null,
+    createdAt: row.created_at as string,
+  };
+}
+
+function mapStop(row: Record<string, unknown>): Stop {
+  return {
+    id: row.id as string,
+    tripId: row.trip_id as string,
+    name: row.name as string,
+    order: row.order as number,
+    arrivalAt: (row.arrival_at as string | null) ?? null,
+    departureAt: (row.departure_at as string | null) ?? null,
+    stayHours: (row.stay_hours as number | null) ?? null,
+    notes: row.notes as string,
+    createdAt: row.created_at as string,
+  };
+}
+
+function mapLeg(row: Record<string, unknown>): Leg {
+  return {
+    id: row.id as string,
+    tripId: row.trip_id as string,
+    fromStopId: row.from_stop_id as string,
+    toStopId: row.to_stop_id as string,
+    mode: row.mode as Leg["mode"],
+    notes: row.notes as string,
+    distanceKm: (row.distance_km as number | null) ?? null,
+    durationMinutes: (row.duration_minutes as number | null) ?? null,
+    createdAt: row.created_at as string,
+  };
+}
+
+function mapExpense(row: Record<string, unknown>): Expense {
+  return {
+    id: row.id as string,
+    tripId: row.trip_id as string,
+    title: row.title as string,
+    amountCents: Number(row.amount_cents),
+    category: row.category as Expense["category"],
+    date: row.date as string,
+    paidByMemberId: row.paid_by_member_id as string,
+    splitType: row.split_type as Expense["splitType"],
+    exactAmounts: (row.exact_amounts as Record<string, number>) ?? {},
+    explicitIncludeIds: (row.explicit_include_ids as string[]) ?? [],
+    explicitExcludeIds: (row.explicit_exclude_ids as string[]) ?? [],
+    isFixedCost: Boolean(row.is_fixed_cost),
+    createdAt: row.created_at as string,
+  };
+}
+
+export class SupabaseBackend implements DataBackend {
+  async listTrips(): Promise<Trip[]> {
+    const { data, error } = await getClient()
+      .from("trips")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    return (data ?? []).map(mapTrip);
+  }
+
+  async getTrip(id: string): Promise<Trip | null> {
+    const { data, error } = await getClient()
+      .from("trips")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? mapTrip(data) : null;
+  }
+
+  async getTripByJoinCode(code: string): Promise<Trip | null> {
+    const { data, error } = await getClient()
+      .from("trips")
+      .select("*")
+      .eq("join_code", code.trim().toUpperCase())
+      .maybeSingle();
+    if (error) throw error;
+    return data ? mapTrip(data) : null;
+  }
+
+  async createTrip(input: CreateTripInput): Promise<Trip> {
+    const joinCode = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const { data, error } = await getClient()
+      .from("trips")
+      .insert({
+        name: input.name,
+        origin: input.origin,
+        destination: input.destination,
+        start_date: input.startDate,
+        end_date: input.endDate,
+        currency: input.currency,
+        join_code: joinCode,
+        status: "active",
+      })
+      .select()
+      .single();
+    if (error) throw error;
+    await this.addMember(data.id, { name: input.adminName, role: "admin" });
+    return mapTrip(data);
+  }
+
+  async updateTrip(id: string, patch: UpdateTripInput): Promise<Trip | null> {
+    const { data, error } = await getClient()
+      .from("trips")
+      .update({
+        ...(patch.name !== undefined && { name: patch.name }),
+        ...(patch.origin !== undefined && { origin: patch.origin }),
+        ...(patch.destination !== undefined && { destination: patch.destination }),
+        ...(patch.startDate !== undefined && { start_date: patch.startDate }),
+        ...(patch.endDate !== undefined && { end_date: patch.endDate }),
+        ...(patch.currency !== undefined && { currency: patch.currency }),
+        ...(patch.status !== undefined && { status: patch.status }),
+      })
+      .eq("id", id)
+      .select()
+      .single();
+    if (error) throw error;
+    return mapTrip(data);
+  }
+
+  async listMembers(tripId: string): Promise<Member[]> {
+    const { data, error } = await getClient()
+      .from("trip_members")
+      .select("*")
+      .eq("trip_id", tripId)
+      .order("joined_at", { ascending: true });
+    if (error) throw error;
+    return (data ?? []).map(mapMember);
+  }
+
+  async addMember(tripId: string, input: AddMemberInput): Promise<Member> {
+    const { data, error } = await getClient()
+      .from("trip_members")
+      .insert({
+        trip_id: tripId,
+        name: input.name,
+        role: input.role ?? "member",
+        joined_at: input.joinedAt ?? new Date().toISOString(),
+      })
+      .select()
+      .single();
+    if (error) throw error;
+    return mapMember(data);
+  }
+
+  async updateMember(memberId: string, patch: UpdateMemberInput): Promise<Member | null> {
+    const { data, error } = await getClient()
+      .from("trip_members")
+      .update({
+        ...(patch.name !== undefined && { name: patch.name }),
+        ...(patch.role !== undefined && { role: patch.role }),
+        ...(patch.leftAt !== undefined && { left_at: patch.leftAt }),
+      })
+      .eq("id", memberId)
+      .select()
+      .single();
+    if (error) throw error;
+    return mapMember(data);
+  }
+
+  async listStops(tripId: string): Promise<Stop[]> {
+    const { data, error } = await getClient()
+      .from("stops")
+      .select("*")
+      .eq("trip_id", tripId)
+      .order("order", { ascending: true });
+    if (error) throw error;
+    return (data ?? []).map(mapStop);
+  }
+
+  async addStop(tripId: string, input: AddStopInput): Promise<Stop> {
+    const { data, error } = await getClient()
+      .from("stops")
+      .insert({
+        trip_id: tripId,
+        name: input.name,
+        order: input.position ?? 0,
+        arrival_at: input.arrivalAt ?? null,
+        departure_at: input.departureAt ?? null,
+        stay_hours: input.stayHours ?? null,
+        notes: input.notes ?? "",
+      })
+      .select()
+      .single();
+    if (error) throw error;
+    return mapStop(data);
+  }
+
+  async updateStop(stopId: string, patch: UpdateStopInput): Promise<Stop | null> {
+    const { data, error } = await getClient()
+      .from("stops")
+      .update({
+        ...(patch.name !== undefined && { name: patch.name }),
+        ...(patch.arrivalAt !== undefined && { arrival_at: patch.arrivalAt }),
+        ...(patch.departureAt !== undefined && { departure_at: patch.departureAt }),
+        ...(patch.stayHours !== undefined && { stay_hours: patch.stayHours }),
+        ...(patch.notes !== undefined && { notes: patch.notes }),
+      })
+      .eq("id", stopId)
+      .select()
+      .single();
+    if (error) throw error;
+    return mapStop(data);
+  }
+
+  async deleteStop(stopId: string): Promise<void> {
+    const { error } = await getClient().from("stops").delete().eq("id", stopId);
+    if (error) throw error;
+  }
+
+  async reorderStops(tripId: string, orderedStopIds: string[]): Promise<void> {
+    const updates = orderedStopIds.map((id, order) =>
+      getClient().from("stops").update({ order }).eq("id", id)
+    );
+    await Promise.all(updates);
+  }
+
+  async listLegs(tripId: string): Promise<Leg[]> {
+    const { data, error } = await getClient()
+      .from("legs")
+      .select("*")
+      .eq("trip_id", tripId);
+    if (error) throw error;
+    return (data ?? []).map(mapLeg);
+  }
+
+  async updateLeg(legId: string, patch: UpdateLegInput): Promise<Leg | null> {
+    const { data, error } = await getClient()
+      .from("legs")
+      .update({
+        ...(patch.mode !== undefined && { mode: patch.mode }),
+        ...(patch.notes !== undefined && { notes: patch.notes }),
+        ...(patch.distanceKm !== undefined && { distance_km: patch.distanceKm }),
+        ...(patch.durationMinutes !== undefined && {
+          duration_minutes: patch.durationMinutes,
+        }),
+      })
+      .eq("id", legId)
+      .select()
+      .single();
+    if (error) throw error;
+    return mapLeg(data);
+  }
+
+  async listExpenses(tripId: string): Promise<Expense[]> {
+    const { data, error } = await getClient()
+      .from("expenses")
+      .select("*")
+      .eq("trip_id", tripId)
+      .order("date", { ascending: true });
+    if (error) throw error;
+    return (data ?? []).map(mapExpense);
+  }
+
+  async addExpense(tripId: string, input: AddExpenseInput): Promise<Expense> {
+    const { data, error } = await getClient()
+      .from("expenses")
+      .insert({
+        trip_id: tripId,
+        title: input.title,
+        amount_cents: input.amountCents,
+        category: input.category,
+        date: input.date,
+        paid_by_member_id: input.paidByMemberId,
+        split_type: input.splitType,
+        exact_amounts: input.exactAmounts ?? {},
+        explicit_include_ids: input.explicitIncludeIds ?? [],
+        explicit_exclude_ids: input.explicitExcludeIds ?? [],
+        is_fixed_cost: input.isFixedCost ?? false,
+      })
+      .select()
+      .single();
+    if (error) throw error;
+    return mapExpense(data);
+  }
+
+  async updateExpense(expenseId: string, patch: UpdateExpenseInput): Promise<Expense | null> {
+    const { data, error } = await getClient()
+      .from("expenses")
+      .update({
+        ...(patch.title !== undefined && { title: patch.title }),
+        ...(patch.amountCents !== undefined && { amount_cents: patch.amountCents }),
+        ...(patch.category !== undefined && { category: patch.category }),
+        ...(patch.date !== undefined && { date: patch.date }),
+        ...(patch.paidByMemberId !== undefined && {
+          paid_by_member_id: patch.paidByMemberId,
+        }),
+        ...(patch.splitType !== undefined && { split_type: patch.splitType }),
+        ...(patch.exactAmounts !== undefined && { exact_amounts: patch.exactAmounts }),
+        ...(patch.explicitIncludeIds !== undefined && {
+          explicit_include_ids: patch.explicitIncludeIds,
+        }),
+        ...(patch.explicitExcludeIds !== undefined && {
+          explicit_exclude_ids: patch.explicitExcludeIds,
+        }),
+        ...(patch.isFixedCost !== undefined && { is_fixed_cost: patch.isFixedCost }),
+      })
+      .eq("id", expenseId)
+      .select()
+      .single();
+    if (error) throw error;
+    return mapExpense(data);
+  }
+
+  async deleteExpense(expenseId: string): Promise<void> {
+    const { error } = await getClient().from("expenses").delete().eq("id", expenseId);
+    if (error) throw error;
+  }
+}
