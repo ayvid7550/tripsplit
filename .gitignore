@@ -38,5 +38,11 @@ next-env.d.ts
 supabase/.temp/
 supabase/.branches/
 
+# internal planning docs (kept locally, not published)
+/ROADMAP.md
+/AUDIT.md
+/FEATURES.md
+/REPORT.md
+
 # playwright mcp artifacts
 .playwright-mcp/

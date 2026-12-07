@@ -81,7 +81,8 @@ npm run dev          # http://localhost:3000
 ```
 
 The app runs out of the box against an **in-memory data backend** seeded with a
-demo trip. Open <http://localhost:3000/trips/trip-demo> to explore.
+demo trip. Open <http://localhost:3000/demo> to explore it (this route resolves
+the demo by join code, so it works on both the in-memory and Supabase backends).
 
 ### Scripts
 

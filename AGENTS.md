@@ -80,7 +80,6 @@ and must never be exposed via `NEXT_PUBLIC_*`. Provide a `.env.example`.
 
 ## Docs
 
-- `ROADMAP.md` — forward plan, what's blocked on credentials, UI references.
-- `AUDIT.md` — code/design review + Section 4/5 requirement checklists.
-- `FEATURES.md` — extra-features menu with trade-offs (not yet implemented).
-- `REPORT.md` — build history/status.
+- Internal planning notes (`ROADMAP.md`, `AUDIT.md`, `FEATURES.md`, `REPORT.md`)
+  are kept locally and gitignored so they are not published. `README.md` is the
+  public doc.

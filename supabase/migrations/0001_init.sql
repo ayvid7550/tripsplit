@@ -125,3 +125,19 @@ create policy "expenses_all_authenticated" on expenses
 drop policy if exists "expense_splits_all_authenticated" on expense_splits;
 create policy "expense_splits_all_authenticated" on expense_splits
   for all using (true) with check (true);
+
+-- ---------------------------------------------------------------------------
+-- Privileges (see 0002_grants.sql). Tables created via the SQL editor may not
+-- inherit these; without them the service-role key gets "permission denied".
+-- ---------------------------------------------------------------------------
+grant usage on schema public to anon, authenticated, service_role;
+grant select, insert, update, delete on all tables in schema public
+  to anon, authenticated, service_role;
+grant usage, select on all sequences in schema public
+  to anon, authenticated, service_role;
+alter default privileges in schema public
+  grant select, insert, update, delete on tables
+  to anon, authenticated, service_role;
+alter default privileges in schema public
+  grant usage, select on sequences
+  to anon, authenticated, service_role;
