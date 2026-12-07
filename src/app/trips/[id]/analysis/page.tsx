@@ -9,6 +9,7 @@ import type { ExpenseCategory, Member } from "@/lib/types";
 import TripNav from "@/components/TripNav";
 import PageSkeleton from "@/components/PageSkeleton";
 import LineChart from "@/components/LineChart";
+import MemberBreakdown from "@/components/MemberBreakdown";
 
 const CATEGORY_COLORS: Record<ExpenseCategory, string> = {
   stay: "bg-indigo-500",
@@ -202,29 +203,23 @@ async function AnalysisContent({ params }: { params: Promise<{ id: string }> }) 
           </Card>
 
           <Card title="Who paid vs. consumed">
-            <div className="space-y-4">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Net balance = <strong>paid</strong> − <strong>consumed</strong>.
+              Expand a member to see the exact expenses behind their share.
+            </p>
+            <div className="mt-3 space-y-2.5">
               {balances.map((b) => {
                 const member = members.find((m) => m.id === b.memberId)!;
                 return (
-                  <div key={b.memberId}>
-                    <p className="mb-1 text-sm font-medium text-slate-700 dark:text-slate-300">
-                      {member.name}
-                    </p>
-                    <PaidConsumedBar
-                      label="Paid"
-                      value={b.paidCents}
-                      max={maxPerson}
-                      color="bg-emerald-500"
-                      currency={trip.currency}
-                    />
-                    <PaidConsumedBar
-                      label="Consumed"
-                      value={b.owedCents}
-                      max={maxPerson}
-                      color="bg-indigo-500"
-                      currency={trip.currency}
-                    />
-                  </div>
+                  <MemberBreakdown
+                    key={b.memberId}
+                    member={member}
+                    balance={b}
+                    members={members}
+                    expenses={expenses}
+                    currency={trip.currency}
+                    maxPerson={maxPerson}
+                  />
                 );
               })}
             </div>
@@ -295,36 +290,5 @@ function Card({
       <h2 className="font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
       <div className="mt-4">{children}</div>
     </section>
-  );
-}
-
-function PaidConsumedBar({
-  label,
-  value,
-  max,
-  color,
-  currency,
-}: {
-  label: string;
-  value: number;
-  max: number;
-  color: string;
-  currency: Parameters<typeof formatMoney>[1];
-}) {
-  return (
-    <div className="mb-1.5 flex items-center gap-2">
-      <span className="w-16 shrink-0 text-xs text-slate-400 dark:text-slate-500">
-        {label}
-      </span>
-      <div className="h-4 flex-1 overflow-hidden rounded bg-slate-100 dark:bg-slate-800">
-        <div
-          className={`h-full ${color}`}
-          style={{ width: `${(value / max) * 100}%` }}
-        />
-      </div>
-      <span className="w-24 shrink-0 text-right text-xs font-medium text-slate-600 dark:text-slate-300">
-        {formatMoney(value, currency)}
-      </span>
-    </div>
   );
 }
