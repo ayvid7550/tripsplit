@@ -8,6 +8,7 @@ import {
   getSessionMember,
   setSessionMember,
 } from "@/lib/session";
+import { toggleSettlementKey } from "@/lib/settlementProgress";
 import type { Currency, Role } from "@/lib/types";
 
 function text(formData: FormData, key: string): string {
@@ -160,6 +161,50 @@ export async function setMemberUpiAction(formData: FormData): Promise<void> {
 
   revalidatePath(route);
   revalidatePath(`${route}/analysis`);
+  redirect(route);
+}
+
+export async function toggleSettlementPaidAction(
+  formData: FormData
+): Promise<void> {
+  const tripId = text(formData, "tripId");
+  const fromMemberId = text(formData, "fromMemberId");
+  const toMemberId = text(formData, "toMemberId");
+  const amountRaw = text(formData, "amountCents");
+  const route = `/trips/${tripId}/analysis`;
+
+  if (!tripId || !fromMemberId || !toMemberId) {
+    err(route, "Invalid settlement payment.");
+  }
+
+  const amountCents = Number(amountRaw);
+  if (!Number.isInteger(amountCents) || amountCents <= 0) {
+    err(route, "Invalid settlement amount.");
+  }
+
+  const backend = getBackend();
+  const trip = await backend.getTrip(tripId);
+  if (!trip) {
+    err(route, "Trip not found.");
+  }
+
+  const nextKeys = toggleSettlementKey(trip.settledKeys ?? [], {
+    fromMemberId,
+    toMemberId,
+    amountCents,
+  });
+
+  try {
+    await backend.updateTrip(tripId, { settledKeys: nextKeys });
+  } catch {
+    err(
+      route,
+      "Could not update settlement progress. The database may need the latest migration."
+    );
+  }
+
+  revalidatePath(route);
+  revalidatePath(`/trips/${tripId}`);
   redirect(route);
 }
 
