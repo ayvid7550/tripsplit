@@ -17,15 +17,22 @@ const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
 const TRIP_TABLES = ["trip_members", "stops", "legs", "expenses"] as const;
 
+// One client per browser tab: creating a client per mount spawns duplicate
+// GoTrue instances (Supabase warns about this) and unnecessary sockets.
+let client: ReturnType<typeof createClient> | null = null;
+
 export default function RealtimeRefresh({ tripId }: { tripId: string }) {
   const router = useRouter();
 
   useEffect(() => {
     if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return;
 
-    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      auth: { persistSession: false },
-    });
+    if (!client) {
+      client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: { persistSession: false },
+      });
+    }
+    const supabase = client;
 
     let timer: ReturnType<typeof setTimeout> | null = null;
     const refresh = () => {

@@ -22,3 +22,39 @@ body {
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system,
     sans-serif;
 }
+
+/* Leaflet + OpenStreetMap. Tiles are light by default; in dark mode invert and
+   dim them, then re-style controls/popups so the map matches the app. */
+.dark .leaflet-tile {
+  filter: brightness(0.7) invert(1) contrast(2.4) hue-rotate(200deg)
+    saturate(0.45) brightness(0.75);
+}
+
+.dark .leaflet-container {
+  background: #0f172a;
+}
+
+.dark .leaflet-bar a,
+.dark .leaflet-container .leaflet-control-attribution {
+  background: #1e293b;
+  color: #cbd5e1;
+  border-color: #334155;
+}
+
+.dark .leaflet-bar a:hover {
+  background: #334155;
+}
+
+.dark .leaflet-control-attribution a {
+  color: #a5b4fc;
+}
+
+.dark .leaflet-popup-content-wrapper,
+.dark .leaflet-popup-tip {
+  background: #1e293b;
+  color: #e2e8f0;
+}
+
+.leaflet-container {
+  font-family: inherit;
+}

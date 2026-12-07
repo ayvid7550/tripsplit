@@ -7,6 +7,7 @@ import TripNav from "@/components/TripNav";
 import PageSkeleton from "@/components/PageSkeleton";
 import ConfirmSubmit from "@/components/ConfirmSubmit";
 import RealtimeRefresh from "@/components/RealtimeRefresh";
+import RouteMapClient from "@/components/RouteMapClient";
 import {
   addStopAction,
   deleteStopAction,
@@ -63,6 +64,19 @@ async function RouteContent({
         <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
           {error}
         </p>
+      ) : null}
+
+      {stops.length > 0 ? (
+        <section className="mt-6">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            Map
+          </h2>
+          <div className="mt-2">
+            <RouteMapClient
+              stops={stops.map((s) => ({ id: s.id, name: s.name }))}
+            />
+          </div>
+        </section>
       ) : null}
 
       {stops.length === 0 ? (

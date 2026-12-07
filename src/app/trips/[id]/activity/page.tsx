@@ -49,40 +49,44 @@ async function ActivityContent({
       </div>
 
       <ol className="mt-6 space-y-0">
-        {events.map((event, index) => (
-          <li key={event.id} className="relative flex gap-4 pb-6">
-            {index < events.length - 1 ? (
-              <span
-                aria-hidden
-                className="absolute left-[15px] top-8 bottom-0 w-px bg-slate-200 dark:bg-slate-800"
-              />
-            ) : null}
-            <ActivityIcon type={event.type} />
-            <div className="min-w-0 flex-1 pt-0.5">
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <p className="font-medium text-slate-900 dark:text-slate-100">
-                  {event.title}
-                </p>
-                {event.amountCents != null ? (
-                  <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">
-                    {formatMoney(event.amountCents, trip.currency)}
-                  </span>
-                ) : null}
-              </div>
-              {event.detail ? (
-                <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
-                  {event.detail}
-                </p>
+        {events.map((event, index) => {
+          const relative = formatRelativeTime(event.at);
+          const absolute = formatDateTime(event.at);
+          return (
+            <li key={event.id} className="relative flex gap-4 pb-6">
+              {index < events.length - 1 ? (
+                <span
+                  aria-hidden
+                  className="absolute left-[15px] top-8 bottom-0 w-px bg-slate-200 dark:bg-slate-800"
+                />
               ) : null}
-              <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-                <time dateTime={event.at} title={formatDateTime(event.at)}>
-                  {formatRelativeTime(event.at)}
-                </time>{" "}
-                · {formatDateTime(event.at)}
-              </p>
-            </div>
-          </li>
-        ))}
+              <ActivityIcon type={event.type} />
+              <div className="min-w-0 flex-1 pt-0.5">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <p className="font-medium text-slate-900 dark:text-slate-100">
+                    {event.title}
+                  </p>
+                  {event.amountCents != null ? (
+                    <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">
+                      {formatMoney(event.amountCents, trip.currency)}
+                    </span>
+                  ) : null}
+                </div>
+                {event.detail ? (
+                  <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+                    {event.detail}
+                  </p>
+                ) : null}
+                <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+                  <time dateTime={event.at} title={absolute}>
+                    {relative}
+                  </time>
+                  {relative !== absolute ? <> · {absolute}</> : null}
+                </p>
+              </div>
+            </li>
+          );
+        })}
       </ol>
 
       {events.length <= 1 ? (
