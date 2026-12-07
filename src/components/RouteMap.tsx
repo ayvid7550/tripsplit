@@ -131,7 +131,16 @@ export default function RouteMap({ stops }: { stops: RouteMapStop[] }) {
     mapRef.current = map;
     layersRef.current = L.layerGroup().addTo(map);
 
+    // The map can start inside a collapsed <details> or resize when the layout
+    // switches between mobile and desktop; keep Leaflet's canvas in sync.
+    let resizeObserver: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(() => map.invalidateSize());
+      resizeObserver.observe(el);
+    }
+
     return () => {
+      resizeObserver?.disconnect();
       map.remove();
       mapRef.current = null;
       layersRef.current = null;
@@ -166,7 +175,7 @@ export default function RouteMap({ stops }: { stops: RouteMapStop[] }) {
 
           if (latLngs.length > 1) {
             L.polyline(latLngs, {
-              color: "#6366f1",
+              color: "#1e3aff",
               weight: 4,
               opacity: 0.85,
             }).addTo(layers);
@@ -177,7 +186,7 @@ export default function RouteMap({ stops }: { stops: RouteMapStop[] }) {
               radius: 8,
               color: "#ffffff",
               weight: 2,
-              fillColor: index === 0 ? "#4f46e5" : "#6366f1",
+              fillColor: index === 0 ? "#cbff3c" : "#1e3aff",
               fillOpacity: 1,
             }).addTo(layers);
 
@@ -217,27 +226,27 @@ export default function RouteMap({ stops }: { stops: RouteMapStop[] }) {
 
   return (
     <div>
-      <div className="relative isolate z-0 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-sm dark:border-slate-800 dark:bg-slate-950">
+      <div className="relative isolate z-0 overflow-hidden rounded-2xl border border-line bg-canvas">
         <div ref={containerRef} className="h-72 w-full" aria-label="Route map" />
 
         {stops.length === 0 ? (
-          <div className="pointer-events-none absolute inset-0 z-[1000] flex items-center justify-center bg-slate-100/90 p-4 text-center text-sm text-slate-500 dark:bg-slate-950/90 dark:text-slate-400">
+          <div className="pointer-events-none absolute inset-0 z-[1000] flex items-center justify-center bg-canvas/90 p-4 text-center text-sm text-muted">
             Add stops to see the route on a map.
           </div>
         ) : loading ? (
-          <div className="pointer-events-none absolute right-3 top-3 z-[1000] rounded-full bg-white/90 px-3 py-1 text-xs font-medium text-slate-600 shadow-sm dark:bg-slate-900/90 dark:text-slate-300">
+          <div className="pointer-events-none absolute right-3 top-3 z-[1000] rounded-full border border-line bg-surface/95 px-3 py-1 text-xs font-medium text-muted shadow-sm">
             Locating stops…
           </div>
         ) : null}
       </div>
 
       {!loading && missing.length > 0 ? (
-        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+        <p className="mt-2 text-xs text-muted">
           Couldn&apos;t locate{" "}
           {missing.map((name, i) => (
             <span key={`${name}-${i}`}>
               {i > 0 ? ", " : ""}
-              <span className="font-medium text-slate-600 dark:text-slate-300">
+              <span className="font-medium text-ink">
                 {name}
               </span>
             </span>

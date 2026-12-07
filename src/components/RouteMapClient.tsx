@@ -10,7 +10,7 @@ import type { RouteMapStop } from "./RouteMap";
 const RouteMap = dynamic(() => import("./RouteMap"), {
   ssr: false,
   loading: () => (
-    <div className="h-72 w-full animate-pulse rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-800" />
+    <div className="h-72 w-full animate-pulse rounded-2xl border border-line bg-canvas" />
   ),
 });
 
