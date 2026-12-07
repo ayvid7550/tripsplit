@@ -27,7 +27,7 @@ export default function ExpensesPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; edit?: string }>;
+  searchParams: Promise<{ error?: string; edit?: string; conflict?: string }>;
 }) {
   return (
     <div className="mx-auto w-full max-w-5xl px-4 pb-28 pt-4 sm:py-8 md:pb-8">
@@ -43,9 +43,9 @@ async function ExpensesContent({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; edit?: string }>;
+  searchParams: Promise<{ error?: string; edit?: string; conflict?: string }>;
 }) {
-  const [{ id }, { error, edit }] = await Promise.all([params, searchParams]);
+  const [{ id }, { error, edit, conflict }] = await Promise.all([params, searchParams]);
   const data = await getTripFull(id);
   if (!data) notFound();
 
@@ -78,6 +78,20 @@ async function ExpensesContent({
         <TripNav tripId={trip.id} active="expenses" />
         <RealtimeRefresh tripId={trip.id} />
       </div>
+
+      {conflict ? (
+        <p
+          role="alert"
+          className="mt-4 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
+        >
+          Someone else changed{" "}
+          <span className="font-semibold">
+            {conflict.split(",").join(", ")}
+          </span>{" "}
+          while you were editing. Your other changes were saved; the latest
+          values are shown below — review and save again.
+        </p>
+      ) : null}
 
       {error ? (
         <p

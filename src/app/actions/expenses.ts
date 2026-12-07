@@ -5,6 +5,12 @@ import { redirect } from "next/navigation";
 import { getBackend } from "@/lib/store";
 import { toCents } from "@/lib/money";
 import { resolveIncludedMemberIds } from "@/lib/lateJoiners";
+import {
+  expenseEditSnapshot,
+  mergeExpenseEdit,
+  parseExpenseEditSnapshot,
+  type ExpenseEditField,
+} from "@/lib/expenseMerge";
 import type { ExpenseCategory, SplitType } from "@/lib/types";
 
 function text(formData: FormData, key: string): string {
@@ -171,23 +177,54 @@ export async function updateExpenseAction(formData: FormData): Promise<void> {
   }
 
   const backend = getBackend();
-  const existing = (await backend.listExpenses(tripId)).find(
-    (e) => e.id === expenseId
-  );
-  if (!existing) {
-    fail(tripId, "Expense not found.");
+  const baseOverride = parseExpenseEditSnapshot(text(formData, "baseExpense"));
+
+  // Retry if another edit lands between our read and our guarded write. Each
+  // attempt re-reads the latest row and re-merges, so different-field edits are
+  // combined and same-field edits surface a conflict instead of being lost.
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const existing = (await backend.listExpenses(tripId)).find(
+      (e) => e.id === expenseId
+    );
+    if (!existing) {
+      fail(tripId, "Expense not found.");
+    }
+
+    // Keep the original recorded time so a member added after this expense stays
+    // excluded from it (unless explicitly included), even while editing.
+    const fields = await parseExpenseFields(formData, tripId, existing.createdAt);
+    const current = expenseEditSnapshot(existing);
+    const base = baseOverride ?? current;
+    const { patch, conflicts } = mergeExpenseEdit(base, fields, current);
+    const patchFields = Object.keys(patch) as ExpenseEditField[];
+
+    if (patchFields.length > 0) {
+      const updated = await backend.updateExpense(expenseId, patch, {
+        expected: current,
+        fields: patchFields,
+      });
+      if (!updated) continue; // raced; re-read and merge again
+    }
+
+    revalidatePath(expensesRoute(tripId));
+    revalidatePath(`/trips/${tripId}`);
+    revalidatePath(`/trips/${tripId}/analysis`);
+
+    if (conflicts.length > 0) {
+      redirect(
+        `${expensesRoute(tripId)}?edit=${expenseId}&conflict=${encodeURIComponent(
+          conflicts.join(",")
+        )}`
+      );
+    }
+
+    redirect(expensesRoute(tripId));
   }
 
-  // Keep the original recorded time so a member added after this expense stays
-  // excluded from it (unless explicitly included), even while editing.
-  const fields = await parseExpenseFields(formData, tripId, existing.createdAt);
-
-  await backend.updateExpense(expenseId, fields);
-
-  revalidatePath(expensesRoute(tripId));
-  revalidatePath(`/trips/${tripId}`);
-  revalidatePath(`/trips/${tripId}/analysis`);
-  redirect(expensesRoute(tripId));
+  fail(
+    tripId,
+    "Someone else is editing this expense right now. Please try again."
+  );
 }
 
 export async function deleteExpenseAction(formData: FormData): Promise<void> {

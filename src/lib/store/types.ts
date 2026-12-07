@@ -12,6 +12,7 @@ import type {
   Stop,
   Trip,
 } from "../types";
+import type { ExpenseEditGuard } from "../expenseMerge";
 
 export interface CreateTripInput {
   name: string;
@@ -123,6 +124,10 @@ export interface DataBackend {
 
   listExpenses(tripId: string): Promise<Expense[]>;
   addExpense(tripId: string, input: AddExpenseInput): Promise<Expense>;
-  updateExpense(expenseId: string, patch: UpdateExpenseInput): Promise<Expense | null>;
+  updateExpense(
+    expenseId: string,
+    patch: UpdateExpenseInput,
+    guard?: ExpenseEditGuard
+  ): Promise<Expense | null>;
   deleteExpense(expenseId: string): Promise<void>;
 }

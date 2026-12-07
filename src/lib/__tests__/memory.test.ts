@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { MemoryStore } from "../store/memory";
 import { computeSettlement, expenseSplits } from "../settlement";
+import type { ExpenseEditSnapshot } from "../expenseMerge";
 
 describe("MemoryStore CRUD", () => {
   let store: MemoryStore;
@@ -147,6 +148,55 @@ describe("MemoryStore CRUD", () => {
     expect((await store.listExpenses(trip.id))).toHaveLength(1);
     await store.deleteExpense(expense.id);
     expect(await store.listExpenses(trip.id)).toHaveLength(0);
+  });
+
+  it("guards expense updates against a stale base snapshot", async () => {
+    const trip = await store.createTrip({
+      name: "Trip",
+      origin: "A",
+      destination: "B",
+      startDate: "2026-02-01",
+      endDate: "2026-02-02",
+      currency: "INR",
+      adminName: "Admin",
+    });
+    const member = (await store.listMembers(trip.id))[0];
+    const expense = await store.addExpense(trip.id, {
+      title: "Lunch",
+      amountCents: 1000,
+      category: "food",
+      date: "2026-02-01",
+      paidByMemberId: member.id,
+      splitType: "equal",
+    });
+    const base: ExpenseEditSnapshot = {
+      title: "Lunch",
+      amountCents: 1000,
+      category: "food",
+      date: "2026-02-01",
+      paidByMemberId: member.id,
+      splitType: "equal",
+      exactAmounts: {},
+      explicitIncludeIds: [],
+      explicitExcludeIds: [],
+      isFixedCost: false,
+    };
+
+    const first = await store.updateExpense(
+      expense.id,
+      { title: "Lunch 2" },
+      { expected: base, fields: ["title"] }
+    );
+    expect(first?.title).toBe("Lunch 2");
+
+    // A second writer based on the old snapshot must not overwrite the first.
+    const stale = await store.updateExpense(
+      expense.id,
+      { title: "Lunch 3" },
+      { expected: base, fields: ["title"] }
+    );
+    expect(stale).toBeNull();
+    expect((await store.listExpenses(trip.id))[0].title).toBe("Lunch 2");
   });
 });
 

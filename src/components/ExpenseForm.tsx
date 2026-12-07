@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { Expense, Member, SplitType } from "@/lib/types";
 import { resolveIncludedMemberIds } from "@/lib/lateJoiners";
 import { fromCents, toCents } from "@/lib/money";
+import { expenseEditSnapshot } from "@/lib/expenseMerge";
 import { CATEGORY_LABELS, EXPENSE_CATEGORIES } from "@/lib/labels";
 import {
   addExpenseAction,
@@ -156,7 +157,16 @@ export default function ExpenseForm({
     >
       <input type="hidden" name="tripId" value={tripId} />
       {expense ? (
-        <input type="hidden" name="expenseId" value={expense.id} />
+        <>
+          <input type="hidden" name="expenseId" value={expense.id} />
+          {/* Snapshot the form loaded with, so the server can three-way merge
+              a concurrent edit instead of blindly overwriting it. */}
+          <input
+            type="hidden"
+            name="baseExpense"
+            value={JSON.stringify(expenseEditSnapshot(expense))}
+          />
+        </>
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-2">

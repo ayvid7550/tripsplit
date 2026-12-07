@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import type { Expense, Leg, Member, Stop, Trip } from "../types";
 import { reconcileLegMeta } from "../legs";
 import { DEMO_CLONE_SUFFIX } from "../demoTrips";
+import type { ExpenseEditField, ExpenseEditGuard } from "../expenseMerge";
 import type {
   AddExpenseInput,
   AddMemberInput,
@@ -102,6 +103,51 @@ function mapLeg(row: Record<string, unknown>): Leg {
     distanceKm: (row.distance_km as number | null) ?? null,
     durationMinutes: (row.duration_minutes as number | null) ?? null,
     createdAt: row.created_at as string,
+  };
+}
+
+const EXPENSE_GUARD_COLUMNS: Record<ExpenseEditField, string> = {
+  title: "title",
+  amountCents: "amount_cents",
+  category: "category",
+  date: "date",
+  paidByMemberId: "paid_by_member_id",
+  splitType: "split_type",
+  exactAmounts: "exact_amounts",
+  explicitIncludeIds: "explicit_include_ids",
+  explicitExcludeIds: "explicit_exclude_ids",
+  isFixedCost: "is_fixed_cost",
+};
+
+/** Encode a value for the PostgREST `eq` filter (arrays/jsonb included). */
+function encodeGuardValue(field: ExpenseEditField, value: unknown): string {
+  if (field === "explicitIncludeIds" || field === "explicitExcludeIds") {
+    const ids = (value as string[] | undefined) ?? [];
+    return ids.length ? `{${ids.join(",")}}` : "{}";
+  }
+  if (field === "exactAmounts") return JSON.stringify(value ?? {});
+  return String(value);
+}
+
+/** Domain patch -> Postgres columns. */
+function expensePatchRow(patch: UpdateExpenseInput): Record<string, unknown> {
+  return {
+    ...(patch.title !== undefined && { title: patch.title }),
+    ...(patch.amountCents !== undefined && { amount_cents: patch.amountCents }),
+    ...(patch.category !== undefined && { category: patch.category }),
+    ...(patch.date !== undefined && { date: patch.date }),
+    ...(patch.paidByMemberId !== undefined && {
+      paid_by_member_id: patch.paidByMemberId,
+    }),
+    ...(patch.splitType !== undefined && { split_type: patch.splitType }),
+    ...(patch.exactAmounts !== undefined && { exact_amounts: patch.exactAmounts }),
+    ...(patch.explicitIncludeIds !== undefined && {
+      explicit_include_ids: patch.explicitIncludeIds,
+    }),
+    ...(patch.explicitExcludeIds !== undefined && {
+      explicit_exclude_ids: patch.explicitExcludeIds,
+    }),
+    ...(patch.isFixedCost !== undefined && { is_fixed_cost: patch.isFixedCost }),
   };
 }
 
@@ -579,27 +625,57 @@ export class SupabaseBackend implements DataBackend {
     return mapExpense(data);
   }
 
-  async updateExpense(expenseId: string, patch: UpdateExpenseInput): Promise<Expense | null> {
+  async updateExpense(
+    expenseId: string,
+    patch: UpdateExpenseInput,
+    guard?: ExpenseEditGuard
+  ): Promise<Expense | null> {
+    const row = expensePatchRow(patch);
+
+    // Atomic compare-and-set: PATCH only while the guarded fields still hold the
+    // values we merged against. PostgREST filter values are encoded for arrays
+    // and jsonb, which supabase-js `.eq()` does not handle for object values.
+    if (guard) {
+      if (!isConfigured()) {
+        throw new Error("Supabase backend is not configured");
+      }
+      const params = new URLSearchParams();
+      params.set("id", `eq.${expenseId}`);
+      for (const field of guard.fields) {
+        params.set(
+          EXPENSE_GUARD_COLUMNS[field],
+          `eq.${encodeGuardValue(field, guard.expected[field])}`
+        );
+      }
+      const baseUrl = process.env.SUPABASE_URL!.replace(/\/$/, "");
+      const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+      const res = await fetch(
+        `${baseUrl}/rest/v1/expenses?${params.toString()}`,
+        {
+          method: "PATCH",
+          headers: {
+            apikey: key,
+            Authorization: `Bearer ${key}`,
+            "Content-Type": "application/json",
+            Prefer: "return=representation",
+          },
+          body: JSON.stringify(row),
+          cache: "no-store",
+        }
+      );
+      if (!res.ok) {
+        throw new Error(
+          `Guarded expense update failed (${res.status}): ${await res.text()}`
+        );
+      }
+      const rows = (await res.json()) as Record<string, unknown>[];
+      if (!Array.isArray(rows) || rows.length === 0) return null;
+      return mapExpense(rows[0]);
+    }
+
     const { data, error } = await getClient()
       .from("expenses")
-      .update({
-        ...(patch.title !== undefined && { title: patch.title }),
-        ...(patch.amountCents !== undefined && { amount_cents: patch.amountCents }),
-        ...(patch.category !== undefined && { category: patch.category }),
-        ...(patch.date !== undefined && { date: patch.date }),
-        ...(patch.paidByMemberId !== undefined && {
-          paid_by_member_id: patch.paidByMemberId,
-        }),
-        ...(patch.splitType !== undefined && { split_type: patch.splitType }),
-        ...(patch.exactAmounts !== undefined && { exact_amounts: patch.exactAmounts }),
-        ...(patch.explicitIncludeIds !== undefined && {
-          explicit_include_ids: patch.explicitIncludeIds,
-        }),
-        ...(patch.explicitExcludeIds !== undefined && {
-          explicit_exclude_ids: patch.explicitExcludeIds,
-        }),
-        ...(patch.isFixedCost !== undefined && { is_fixed_cost: patch.isFixedCost }),
-      })
+      .update(row)
       .eq("id", expenseId)
       .select()
       .single();

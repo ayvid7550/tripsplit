@@ -99,6 +99,10 @@ All of the following are live on the deployed site.
   payer, split type, participants, fixed flag) from the expenses list. The add
   form is reused in edit mode, so late-joiner and exact-split validation still
   apply.
+- **Concurrent edit merging** — if two people edit the same expense at once,
+  independent field changes are merged (e.g. one renames it, the other changes
+  the category); same-field conflicts are detected and shown instead of
+  silently overwriting someone's change.
 - **Delete confirmations** — destructive actions (delete expense, delete stop,
   close/reopen trip) ask for confirmation before submitting.
 - **Fixed / inherent costs** — mark costs known up front (hotel booking, cab,

@@ -11,6 +11,7 @@ import type {
 } from "../types";
 import { reconcileLegMeta } from "../legs";
 import { DEMO_CLONE_SUFFIX } from "../demoTrips";
+import { expenseFieldEquals, type ExpenseEditGuard } from "../expenseMerge";
 import type {
   AddExpenseInput,
   AddMemberInput,
@@ -369,10 +370,18 @@ export class MemoryStore implements DataBackend {
 
   async updateExpense(
     expenseId: string,
-    patch: UpdateExpenseInput
+    patch: UpdateExpenseInput,
+    guard?: ExpenseEditGuard
   ): Promise<Expense | null> {
     const expense = this.expenses.get(expenseId);
     if (!expense) return null;
+    if (guard) {
+      for (const field of guard.fields) {
+        if (!expenseFieldEquals(field, expense[field], guard.expected[field])) {
+          return null;
+        }
+      }
+    }
     const updated: Expense = { ...expense, ...patch };
     this.expenses.set(expenseId, updated);
     return updated;
