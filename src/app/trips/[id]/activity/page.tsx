@@ -5,8 +5,11 @@ import { buildActivity, type ActivityType } from "@/lib/activity";
 import { formatDateTime, formatRelativeTime } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
 import TripNav from "@/components/TripNav";
+import TripFab from "@/components/TripFab";
 import PageSkeleton from "@/components/PageSkeleton";
 import RealtimeRefresh from "@/components/RealtimeRefresh";
+import Badge from "@/components/ui/Badge";
+import Card from "@/components/ui/Card";
 
 export default function ActivityPage({
   params,
@@ -14,7 +17,7 @@ export default function ActivityPage({
   params: Promise<{ id: string }>;
 }) {
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8">
+    <div className="mx-auto w-full max-w-4xl px-4 pb-28 pt-4 sm:py-8 md:pb-8">
       <Suspense fallback={<PageSkeleton />}>
         <ActivityContent params={params} />
       </Suspense>
@@ -36,48 +39,56 @@ async function ActivityContent({
 
   return (
     <>
-      <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-        Activity
-      </h1>
-      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-        {trip.name} · {events.length} event{events.length === 1 ? "" : "s"}
-      </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="rule-dot text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
+            Timeline
+          </p>
+          <h1 className="mt-2 font-display text-[clamp(2.2rem,6vw,3.2rem)] leading-[1.03] tracking-tight text-ink">
+            Activity
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            {trip.name} · {events.length} event{events.length === 1 ? "" : "s"}
+          </p>
+        </div>
+        <Badge variant="neutral">Live with the trip</Badge>
+      </div>
 
       <div className="mt-5">
         <TripNav tripId={trip.id} active="activity" />
         <RealtimeRefresh tripId={trip.id} />
       </div>
 
-      <ol className="mt-6 space-y-0">
+      <ol className="mt-6">
         {events.map((event, index) => {
           const relative = formatRelativeTime(event.at);
           const absolute = formatDateTime(event.at);
           return (
-            <li key={event.id} className="relative flex gap-4 pb-6">
+            <li key={event.id} className="relative flex gap-3 pb-5 sm:gap-4">
               {index < events.length - 1 ? (
                 <span
                   aria-hidden
-                  className="absolute left-[15px] top-8 bottom-0 w-px bg-slate-200 dark:bg-slate-800"
+                  className="absolute bottom-0 left-[17px] top-10 w-px bg-line sm:left-[19px]"
                 />
               ) : null}
               <ActivityIcon type={event.type} />
               <div className="min-w-0 flex-1 pt-0.5">
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <p className="font-medium text-slate-900 dark:text-slate-100">
+                  <p className="font-semibold tracking-tight text-ink">
                     {event.title}
                   </p>
                   {event.amountCents != null ? (
-                    <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">
+                    <Badge variant="cobalt" className="money">
                       {formatMoney(event.amountCents, trip.currency)}
-                    </span>
+                    </Badge>
                   ) : null}
                 </div>
                 {event.detail ? (
-                  <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+                  <p className="mt-0.5 text-sm leading-relaxed text-muted">
                     {event.detail}
                   </p>
                 ) : null}
-                <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+                <p className="mt-1 text-[11px] text-muted">
                   <time dateTime={event.at} title={absolute}>
                     {relative}
                   </time>
@@ -90,30 +101,31 @@ async function ActivityContent({
       </ol>
 
       {events.length <= 1 ? (
-        <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
-          Nothing has happened yet — add members, stops, or expenses and they will
-          show up here.
-        </p>
+        <Card
+          variant="dashed"
+          className="mt-2 px-6 py-8 text-center text-sm text-muted"
+        >
+          Nothing has happened yet — add members, stops, or expenses and they
+          will show up here.
+        </Card>
       ) : null}
+
+      <TripFab tripId={trip.id} />
     </>
   );
 }
 
 const ICON_STYLES: Record<ActivityType, string> = {
-  trip_created:
-    "bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300",
-  member_joined:
-    "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
-  stop_added:
-    "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
-  expense_added:
-    "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
+  trip_created: "bg-cobalt text-white",
+  member_joined: "bg-lime text-lime-ink",
+  stop_added: "bg-cobalt-tint text-cobalt",
+  expense_added: "border border-line bg-canvas text-ink",
 };
 
 function ActivityIcon({ type }: { type: ActivityType }) {
   return (
     <span
-      className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${ICON_STYLES[type]}`}
+      className={`relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full sm:h-10 sm:w-10 ${ICON_STYLES[type]}`}
     >
       <Icon type={type} />
     </span>

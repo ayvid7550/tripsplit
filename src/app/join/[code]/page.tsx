@@ -5,6 +5,9 @@ import { getBackend } from "@/lib/store";
 import { joinTripAction } from "@/app/actions/trips";
 import PageSkeleton from "@/components/PageSkeleton";
 import SubmitButton from "@/components/SubmitButton";
+import Card from "@/components/ui/Card";
+import { buttonClasses } from "@/components/ui/Button";
+import { inputClass, labelClass } from "@/components/ui/form";
 
 export const metadata = { title: "Join a trip" };
 
@@ -14,7 +17,7 @@ export default function JoinPage({
   params: Promise<{ code: string }>;
 }) {
   return (
-    <div className="mx-auto w-full max-w-md px-4 py-16">
+    <div className="mx-auto w-full max-w-md px-4 py-12 sm:py-16">
       <Suspense fallback={<PageSkeleton />}>
         <JoinContent params={params} />
       </Suspense>
@@ -29,45 +32,71 @@ async function JoinContent({ params }: { params: Promise<{ code: string }> }) {
   if (!trip) notFound();
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-300">
-        You&apos;re invited
-      </span>
-      <h1 className="mt-4 text-2xl font-bold text-slate-900 dark:text-slate-100">
-        {trip.name}
-      </h1>
-      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-        {trip.origin} → {trip.destination}
-      </p>
-      <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-        Join code: {trip.joinCode}
-      </p>
+    <Card className="overflow-hidden">
+      <div className="relative overflow-hidden bg-cobalt p-5 text-white sm:p-6">
+        <div
+          aria-hidden
+          className="absolute -right-10 -top-12 h-36 w-36 rounded-full border border-white/15"
+        />
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-lime px-2.5 py-0.5 text-[11px] font-semibold text-lime-ink">
+          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-lime-ink" />
+          You&apos;re invited
+        </span>
+        <h1 className="mt-4 font-display text-[clamp(2rem,7vw,2.8rem)] leading-[1.05] tracking-tight">
+          {trip.name}
+        </h1>
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-white/80">
+          <span>{trip.origin}</span>
+          <span aria-hidden className="text-lime">
+            →
+          </span>
+          <span>{trip.destination}</span>
+        </p>
+        <p className="mt-2 font-mono text-[11px] tracking-[0.16em] text-white/60">
+          Join code {trip.joinCode}
+        </p>
+      </div>
 
-      <form action={joinTripAction} className="mt-6 space-y-3">
+      <form action={joinTripAction} className="space-y-3 p-5 sm:p-6">
         <input type="hidden" name="code" value={trip.joinCode} />
-        <input
-          name="name"
-          required
-          autoFocus
-          placeholder="Your name"
-          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:ring-indigo-900/60"
-        />
-        <input
-          name="email"
-          type="email"
-          placeholder="Email (optional) — for your settlement"
-          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400 dark:focus:ring-indigo-900/60"
-        />
+        <div>
+          <label className={labelClass} htmlFor="join-name">
+            Your name
+          </label>
+          <input
+            id="join-name"
+            name="name"
+            required
+            autoFocus
+            placeholder="e.g. Aman"
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <label className={labelClass} htmlFor="join-email">
+            Email{" "}
+            <span className="normal-case tracking-normal text-muted/70">
+              (optional — for your settlement)
+            </span>
+          </label>
+          <input
+            id="join-email"
+            name="email"
+            type="email"
+            placeholder="you@email.com"
+            className={inputClass}
+          />
+        </div>
         <SubmitButton
           pendingLabel="Joining…"
-          className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+          className={buttonClasses({ className: "w-full" })}
         >
           Join trip
         </SubmitButton>
+        <p className="text-center text-[11px] text-muted">
+          No signup needed — you&apos;ll join as a member.
+        </p>
       </form>
-      <p className="mt-3 text-center text-xs text-slate-400 dark:text-slate-500">
-        No signup needed — you&apos;ll join as a member.
-      </p>
-    </div>
+    </Card>
   );
 }
