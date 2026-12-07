@@ -166,7 +166,9 @@ export default function RouteMap({ stops }: { stops: RouteMapStop[] }) {
         }
 
         // Leaflet needs a nudge when it was initialised inside a flex/grid card.
-        setTimeout(() => map.invalidateSize(), 0);
+        setTimeout(() => {
+          if (mapRef.current === map) map.invalidateSize();
+        }, 0);
       }
 
       setStatus({ key: stopsKey, missing: failed, resolvedCount: resolved.length });
