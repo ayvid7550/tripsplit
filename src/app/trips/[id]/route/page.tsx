@@ -1,0 +1,366 @@
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import { getTripFull } from "@/lib/data";
+import { formatDateTime, toLocalDateTimeInput, TRAVEL_MODE_LABELS, TRAVEL_MODES } from "@/lib/labels";
+import type { Leg, Stop } from "@/lib/types";
+import TripNav from "@/components/TripNav";
+import PageSkeleton from "@/components/PageSkeleton";
+import {
+  addStopAction,
+  deleteStopAction,
+  moveStopAction,
+  setLegAction,
+  updateStopAction,
+} from "@/app/actions/stops";
+
+export default function RoutePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ edit?: string; error?: string }>;
+}) {
+  return (
+    <div className="mx-auto w-full max-w-3xl px-4 py-8">
+      <Suspense fallback={<PageSkeleton />}>
+        <RouteContent params={params} searchParams={searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+async function RouteContent({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ edit?: string; error?: string }>;
+}) {
+  const [{ id }, { edit, error }] = await Promise.all([params, searchParams]);
+  const data = await getTripFull(id);
+  if (!data) notFound();
+
+  const { trip, stops, legs } = data;
+
+  return (
+    <>
+      <h1 className="text-2xl font-bold text-slate-900">Route</h1>
+      <p className="mt-1 text-sm text-slate-500">
+        {trip.origin} → {trip.destination} · {stops.length} stops
+      </p>
+
+      <div className="mt-5">
+        <TripNav tripId={trip.id} active="route" />
+      </div>
+
+      {error ? (
+        <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+          {error}
+        </p>
+      ) : null}
+
+      {stops.length === 0 ? (
+        <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+          <p className="text-slate-500">No stops yet — add the first one below.</p>
+        </div>
+      ) : (
+        <ol className="mt-6">
+          {stops.map((stop, i) => {
+            const leg = legs.find((l) => l.fromStopId === stop.id);
+            return (
+              <li key={stop.id}>
+                <StopRow
+                  tripId={trip.id}
+                  stop={stop}
+                  index={i}
+                  count={stops.length}
+                  editing={edit === stop.id}
+                />
+                {leg ? <LegRow tripId={trip.id} leg={leg} fromName={stop.name} toName={stops[i + 1]?.name ?? ""} /> : null}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+
+      <AddStopForm tripId={trip.id} stops={stops} />
+    </>
+  );
+}
+
+function StopRow({
+  tripId,
+  stop,
+  index,
+  count,
+  editing,
+}: {
+  tripId: string;
+  stop: Stop;
+  index: number;
+  count: number;
+  editing: boolean;
+}) {
+  if (editing) {
+    return (
+      <div className="relative flex gap-3">
+        <StopMarker index={index} />
+        <form
+          action={updateStopAction}
+          className="mb-4 flex-1 rounded-2xl border-2 border-indigo-300 bg-white p-4 shadow-sm"
+        >
+          <input type="hidden" name="tripId" value={tripId} />
+          <input type="hidden" name="stopId" value={stop.id} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <LabeledInput label="Name" name="name" defaultValue={stop.name} />
+            <LabeledInput
+              label="Stay (hours)"
+              name="stayHours"
+              type="number"
+              defaultValue={stop.stayHours?.toString() ?? ""}
+            />
+            <LabeledInput
+              label="Arrival"
+              name="arrivalAt"
+              type="datetime-local"
+              defaultValue={toLocalDateTimeInput(stop.arrivalAt)}
+            />
+            <LabeledInput
+              label="Departure"
+              name="departureAt"
+              type="datetime-local"
+              defaultValue={toLocalDateTimeInput(stop.departureAt)}
+            />
+          </div>
+          <div className="mt-3">
+            <label className="mb-1 block text-sm font-medium text-slate-700">Notes</label>
+            <textarea
+              name="notes"
+              defaultValue={stop.notes}
+              rows={2}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div className="mt-3 flex gap-2">
+            <button
+              type="submit"
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+            >
+              Save stop
+            </button>
+            <a
+              href={`/trips/${tripId}/route`}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+            >
+              Cancel
+            </a>
+          </div>
+        </form>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative flex gap-3">
+      <StopMarker index={index} />
+      <div className="mb-4 flex-1 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h3 className="font-semibold text-slate-900">{stop.name}</h3>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {stop.arrivalAt ? `Arrive ${formatDateTime(stop.arrivalAt)}` : "No arrival time"}
+              {stop.departureAt ? ` · Depart ${formatDateTime(stop.departureAt)}` : ""}
+            </p>
+            {stop.stayHours != null ? (
+              <p className="text-xs text-slate-400">Stay: {stop.stayHours}h</p>
+            ) : null}
+            {stop.notes ? (
+              <p className="mt-2 text-sm text-slate-600">{stop.notes}</p>
+            ) : null}
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <MoveButton tripId={tripId} stopId={stop.id} direction="up" disabled={index === 0} />
+            <MoveButton tripId={tripId} stopId={stop.id} direction="down" disabled={index === count - 1} />
+            <a
+              href={`/trips/${tripId}/route?edit=${stop.id}`}
+              className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+            >
+              Edit
+            </a>
+            <form action={deleteStopAction}>
+              <input type="hidden" name="tripId" value={tripId} />
+              <input type="hidden" name="stopId" value={stop.id} />
+              <button
+                type="submit"
+                className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+              >
+                Delete
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StopMarker({ index }: { index: number }) {
+  return (
+    <div className="flex flex-col items-center">
+      <div
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
+          index === 0
+            ? "bg-indigo-600 text-white"
+            : "bg-indigo-100 text-indigo-700"
+        }`}
+      >
+        {index + 1}
+      </div>
+      <div className="w-px flex-1 bg-slate-200" />
+    </div>
+  );
+}
+
+function MoveButton({
+  tripId,
+  stopId,
+  direction,
+  disabled,
+}: {
+  tripId: string;
+  stopId: string;
+  direction: "up" | "down";
+  disabled: boolean;
+}) {
+  return (
+    <form action={moveStopAction}>
+      <input type="hidden" name="tripId" value={tripId} />
+      <input type="hidden" name="stopId" value={stopId} />
+      <input type="hidden" name="direction" value={direction} />
+      <button
+        type="submit"
+        disabled={disabled}
+        className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        {direction === "up" ? "↑" : "↓"}
+      </button>
+    </form>
+  );
+}
+
+function LegRow({
+  tripId,
+  leg,
+  fromName,
+  toName,
+}: {
+  tripId: string;
+  leg: Leg;
+  fromName: string;
+  toName: string;
+}) {
+  return (
+    <div className="mb-4 ml-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-3">
+      <form action={setLegAction} className="flex flex-wrap items-end gap-2">
+        <input type="hidden" name="tripId" value={tripId} />
+        <input type="hidden" name="legId" value={leg.id} />
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-medium text-slate-500">
+            {fromName} → {toName}
+          </p>
+          <div className="mt-1 flex flex-wrap gap-2">
+            <select
+              name="mode"
+              defaultValue={leg.mode}
+              className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
+            >
+              {TRAVEL_MODES.map((m) => (
+                <option key={m} value={m}>
+                  {TRAVEL_MODE_LABELS[m]}
+                </option>
+              ))}
+            </select>
+            <input
+              name="notes"
+              defaultValue={leg.notes}
+              placeholder="Notes (optional)"
+              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm"
+            />
+          </div>
+        </div>
+        <button
+          type="submit"
+          className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-900"
+        >
+          Save leg
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function AddStopForm({ tripId, stops }: { tripId: string; stops: Stop[] }) {
+  return (
+    <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <h3 className="font-semibold text-slate-900">Add a stop</h3>
+      <form action={addStopAction} className="mt-3 space-y-3">
+        <input type="hidden" name="tripId" value={tripId} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <LabeledInput label="Name" name="name" placeholder="e.g. Ajmer" />
+          <div>
+            <label className="mb-1 block text-sm font-medium text-slate-700">
+              Insert after
+            </label>
+            <select
+              name="afterStopId"
+              defaultValue=""
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+            >
+              <option value="">Add at the end</option>
+              {stops.map((s) => (
+                <option key={s.id} value={s.id}>
+                  After {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <LabeledInput label="Stay (hours)" name="stayHours" type="number" />
+          <LabeledInput label="Notes" name="notes" placeholder="Optional" />
+        </div>
+        <button
+          type="submit"
+          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+        >
+          Add stop
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function LabeledInput({
+  label,
+  name,
+  type = "text",
+  defaultValue,
+  placeholder,
+}: {
+  label: string;
+  name: string;
+  type?: string;
+  defaultValue?: string;
+  placeholder?: string;
+}) {
+  return (
+    <div>
+      <label className="mb-1 block text-sm font-medium text-slate-700">{label}</label>
+      <input
+        name={name}
+        type={type}
+        defaultValue={defaultValue}
+        placeholder={placeholder}
+        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+      />
+    </div>
+  );
+}
