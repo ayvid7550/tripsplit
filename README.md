@@ -57,6 +57,19 @@ in one app:
 - **Settlement progress tracking** — mark each planned payment as paid
   ("Paid ✓") and see a "x of y payments settled" progress bar. This is tracking
   only; balances and the debt-simplified plan stay derived from the expenses.
+- **AI stop suggestions (optional)** — every stop has a compact "✨ Suggest"
+  button that asks an LLM for 3 places to visit and 2 local foods. Suggestions
+  only: the model is never given, asked for, or trusted with money. Enabled by
+  `GEMINI_API_KEY` (preferred) or `OPENAI_API_KEY`; calls are time-boxed (~8s)
+  and fail gracefully. With no key, the UI shows a friendly "not configured"
+  message instead.
+- **Email settlement (optional)** — members can optionally save an email when
+  joining (or edit it on the trip page). On the analysis page, "Email settlement
+  to me" sends a plain-text summary (trip name, total, and each "X pays Y ₹…"
+  payment) via Resend. The body is built from the already-computed,
+  deterministic settlement using the integer-cents money formatter — Resend never
+  computes money. Enabled by `RESEND_API_KEY` (plus an optional `RESEND_FROM`);
+  with no key or no email the UI explains how to enable it.
 - **Activity timeline** — an Activity tab derives a newest-first feed from
   existing timestamps (trip created, members joined/left, stops added, expenses
   added) with per-event icons and relative + absolute times. No extra schema and
@@ -156,6 +169,20 @@ trip pages, even on the in-memory backend:
 | `NEXT_PUBLIC_SUPABASE_URL`   | Public URL (persistence + Realtime)        |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public anon key (persistence + Realtime) |
 
+Optional integrations are env-gated and fail gracefully — the app works with
+none of them set:
+
+| Variable           | Description                                                        |
+| ------------------ | ------------------------------------------------------------------ |
+| `GEMINI_API_KEY`   | Enables per-stop AI suggestions (preferred provider)               |
+| `OPENAI_API_KEY`   | Enables per-stop AI suggestions when Gemini is not configured      |
+| `RESEND_API_KEY`   | Enables "email settlement to me" via Resend                         |
+| `RESEND_FROM`      | Verified sender for settlement emails (default `TripSplit <onboarding@resend.dev>`) |
+
+Both AI features are **suggestions/notifications only**. The LLM never computes
+money; the settlement email body is formatted from the deterministic
+integer-cents settlement before it reaches Resend.
+
 Secrets are never committed. `.env.example` is committed; `.env.local` and real
 values are gitignored.
 
@@ -163,8 +190,10 @@ values are gitignored.
 > the in-memory backend active. The Supabase backend and SQL migrations
 > (`supabase/migrations/`) are complete and dormant — they activate once real
 > keys are added. Apply the migrations in order; `0003_extras.sql` adds the UPI
-> and settlement-progress columns, and `0004_realtime.sql` publishes the trip
-> tables on the `supabase_realtime` publication (idempotent). Realtime must also
+> and settlement-progress columns, `0004_realtime.sql` publishes the trip
+> tables on the `supabase_realtime` publication (idempotent), and
+> `0005_member_email.sql` adds the optional member `email` column used by the
+> settlement email feature. Realtime must also
 > be enabled for the project/tables in the Supabase dashboard (Database →
 > Replication). Without it, pages still sync on refresh and navigation.
 
@@ -219,6 +248,8 @@ src/lib/settlement.ts       # net balances + minimized transactions
 src/lib/analytics.ts        # running-balance series + per-member breakdowns
 src/lib/settlementProgress.ts # paid-payment keys + progress helpers
 src/lib/upi.ts              # UPI deep-link builder (INR only)
+src/lib/email.ts            # pure settlement-email body formatter
+src/lib/ai.ts               # LLM prompt builder + env-gated provider client
 src/lib/legs.ts             # route-leg reconciliation
 src/lib/labels.ts           # display labels/formatting
 src/lib/activity.ts         # activity feed derived from record timestamps
@@ -248,4 +279,6 @@ circular-debt minimization, analytics (cumulative spend, running balances ending
 at final nets, late-joiner timing, transparency breakdown), UPI deep-link
 building (including encoding and INR/amount guards), settlement progress key
 toggling, the activity feed (ordering, deterministic ties, empty trips, the
-left-member note), and the full store CRUD + demo seed invariants.
+left-member note), AI suggestion prompt construction + provider selection
+(including the no-key fallback), settlement-email formatting + email validation,
+member email defaults/updates, and the full store CRUD + demo seed invariants.

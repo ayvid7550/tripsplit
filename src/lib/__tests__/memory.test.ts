@@ -85,12 +85,35 @@ describe("MemoryStore CRUD", () => {
 
     const member = (await store.listMembers(trip.id))[0];
     expect(member.upiId).toBe("");
+    expect(member.email).toBe("");
 
     await store.updateMember(member.id, { upiId: "admin@upi" });
     expect((await store.listMembers(trip.id))[0].upiId).toBe("admin@upi");
 
     await store.updateTrip(trip.id, { settledKeys: ["a|b|100"] });
     expect((await store.getTrip(trip.id))?.settledKeys).toEqual(["a|b|100"]);
+  });
+
+  it("stores optional member emails and can clear them", async () => {
+    const trip = await store.createTrip({
+      name: "Trip",
+      origin: "A",
+      destination: "B",
+      startDate: "2026-02-01",
+      endDate: "2026-02-02",
+      currency: "INR",
+      adminName: "Admin",
+    });
+
+    const member = await store.addMember(trip.id, {
+      name: "Riya",
+      email: "riya@example.com",
+    });
+    expect(member.email).toBe("riya@example.com");
+
+    await store.updateMember(member.id, { email: "" });
+    expect((await store.listMembers(trip.id)).find((m) => m.id === member.id)?.email)
+      .toBe("");
   });
 
   it("adds and deletes expenses", async () => {

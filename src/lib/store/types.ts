@@ -44,10 +44,12 @@ export interface AddMemberInput {
   joinedAt?: string;
   /** Optional UPI ID (e.g. name@bank) for settlement deep links. */
   upiId?: string;
+  /** Optional contact email for "email settlement" notifications. */
+  email?: string;
 }
 
 export type UpdateMemberInput = Partial<
-  Pick<Member, "name" | "role" | "leftAt" | "upiId">
+  Pick<Member, "name" | "role" | "leftAt" | "upiId" | "email">
 >;
 
 export interface AddStopInput {

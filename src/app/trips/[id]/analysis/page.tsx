@@ -6,6 +6,7 @@ import { buildDailySeries } from "@/lib/analytics";
 import { formatMoney } from "@/lib/money";
 import { buildUpiUri } from "@/lib/upi";
 import { countSettled, isSettlementPaid } from "@/lib/settlementProgress";
+import { getSessionMember } from "@/lib/session";
 import { CATEGORY_LABELS } from "@/lib/labels";
 import type { ExpenseCategory, Member } from "@/lib/types";
 import TripNav from "@/components/TripNav";
@@ -13,6 +14,7 @@ import PageSkeleton from "@/components/PageSkeleton";
 import LineChart from "@/components/LineChart";
 import MemberBreakdown from "@/components/MemberBreakdown";
 import RealtimeRefresh from "@/components/RealtimeRefresh";
+import EmailSettlementForm from "@/components/EmailSettlementForm";
 import { toggleSettlementPaidAction } from "@/app/actions/trips";
 
 const CATEGORY_COLORS: Record<ExpenseCategory, string> = {
@@ -64,6 +66,7 @@ async function AnalysisContent({
   if (!data) notFound();
 
   const { trip, members, expenses } = data;
+  const me = await getSessionMember(trip.id);
   const balances = computeNetBalances(members, expenses);
   const transactions = minimizeTransactions(balances);
   const daily = buildDailySeries(members, expenses);
@@ -357,6 +360,10 @@ async function AnalysisContent({
                 </ul>
               </>
             )}
+            <EmailSettlementForm
+              tripId={trip.id}
+              defaultEmail={me?.email ?? ""}
+            />
           </Card>
         </>
       )}

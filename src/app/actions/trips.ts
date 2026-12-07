@@ -9,6 +9,7 @@ import {
   setSessionMember,
 } from "@/lib/session";
 import { toggleSettlementKey } from "@/lib/settlementProgress";
+import { isValidEmail } from "@/lib/email";
 import type { Currency, Role } from "@/lib/types";
 
 function text(formData: FormData, key: string): string {
@@ -58,9 +59,13 @@ export async function createTripAction(formData: FormData): Promise<void> {
 export async function joinTripAction(formData: FormData): Promise<void> {
   const code = text(formData, "code");
   const name = text(formData, "name");
+  const email = text(formData, "email");
 
   if (!code || !name) {
     err("/", "Enter both a join code and your name.");
+  }
+  if (email && !isValidEmail(email)) {
+    err("/", "That doesn't look like a valid email address.");
   }
 
   const backend = getBackend();
@@ -69,7 +74,13 @@ export async function joinTripAction(formData: FormData): Promise<void> {
     err("/", `No trip found with join code “${code}”.`);
   }
 
-  const member = await backend.addMember(trip.id, { name, role: "member" });
+  const member = await backend.addMember(trip.id, {
+    name,
+    role: "member",
+    // Only send the field when provided, so an un-migrated database still works
+    // for people who skip the optional email.
+    ...(email ? { email } : {}),
+  });
   await setSessionMember(trip.id, member.id);
   revalidatePath(`/trips/${trip.id}`);
   redirect(`/trips/${trip.id}`);
@@ -161,6 +172,44 @@ export async function setMemberUpiAction(formData: FormData): Promise<void> {
 
   revalidatePath(route);
   revalidatePath(`${route}/analysis`);
+  redirect(route);
+}
+
+export async function setMemberEmailAction(formData: FormData): Promise<void> {
+  const tripId = text(formData, "tripId");
+  const memberId = text(formData, "memberId");
+  const email = text(formData, "email");
+  const route = `/trips/${tripId}`;
+
+  if (!tripId || !memberId) {
+    err(route, "Missing member.");
+  }
+  if (email && !isValidEmail(email)) {
+    err(route, "That doesn't look like a valid email address.");
+  }
+
+  const me = await getSessionMember(tripId);
+  const canManage = me === null || me.role === "admin";
+  if (!canManage && me?.id !== memberId) {
+    err(route, "You can only edit your own email.");
+  }
+
+  const backend = getBackend();
+  const members = await backend.listMembers(tripId);
+  if (!members.some((m) => m.id === memberId)) {
+    err(route, "Member not found.");
+  }
+
+  try {
+    await backend.updateMember(memberId, { email });
+  } catch {
+    err(
+      route,
+      "Could not save the email. The database may need the latest migration."
+    );
+  }
+
+  revalidatePath(route);
   redirect(route);
 }
 

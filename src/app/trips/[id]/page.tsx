@@ -16,6 +16,7 @@ import {
   addMemberAction,
   closeTripAction,
   markLeftAction,
+  setMemberEmailAction,
   setMemberUpiAction,
   setRoleAction,
 } from "@/app/actions/trips";
@@ -312,6 +313,30 @@ function MembersSection({
                         className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:border-slate-700 dark:text-indigo-400 dark:hover:bg-indigo-950/50"
                       >
                         Save UPI
+                      </button>
+                    </form>
+                  ) : null}
+
+                  {canEditUpi ? (
+                    <form
+                      action={setMemberEmailAction}
+                      className="flex items-center gap-1.5"
+                    >
+                      <input type="hidden" name="tripId" value={tripId} />
+                      <input type="hidden" name="memberId" value={member.id} />
+                      <input
+                        name="email"
+                        type="email"
+                        defaultValue={member.email ?? ""}
+                        placeholder="you@email.com"
+                        aria-label={`Email for ${member.name}`}
+                        className="w-40 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400"
+                      />
+                      <button
+                        type="submit"
+                        className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:border-slate-700 dark:text-indigo-400 dark:hover:bg-indigo-950/50"
+                      >
+                        Save email
                       </button>
                     </form>
                   ) : null}

@@ -121,6 +121,7 @@ export class MemoryStore implements DataBackend {
       joinedAt: input.joinedAt ?? createdAt,
       leftAt: null,
       upiId: input.upiId ?? "",
+      email: input.email ?? "",
       createdAt,
     };
     this.members.set(id, member);

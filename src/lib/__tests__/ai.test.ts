@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildSuggestionsPrompt,
+  generateSuggestions,
   selectSuggestionProvider,
   SUGGESTIONS_NOT_CONFIGURED,
 } from "../ai";
@@ -87,5 +88,24 @@ describe("selectSuggestionProvider", () => {
   it("exposes a friendly unconfigured message", () => {
     expect(SUGGESTIONS_NOT_CONFIGURED).toContain("GEMINI_API_KEY");
     expect(SUGGESTIONS_NOT_CONFIGURED).toContain("OPENAI_API_KEY");
+  });
+});
+
+describe("generateSuggestions", () => {
+  it("fails soft (no network call) when no provider key is configured", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    vi.stubEnv("OPENAI_API_KEY", "");
+
+    const result = await generateSuggestions({
+      stopName: "Jaipur",
+      origin: "Delhi",
+      destination: "Udaipur",
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      message: SUGGESTIONS_NOT_CONFIGURED,
+    });
+    vi.unstubAllEnvs();
   });
 });

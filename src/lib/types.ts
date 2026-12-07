@@ -20,6 +20,8 @@ export interface Member {
   leftAt: string | null;
   /** Optional UPI ID (e.g. name@bank) used for "Pay via UPI" settlement links. */
   upiId?: string;
+  /** Optional contact email, used to email a member their settlement summary. */
+  email?: string;
   createdAt: string;
 }
 

@@ -69,6 +69,8 @@ function mapMember(row: Record<string, unknown>): Member {
     leftAt: (row.left_at as string | null) ?? null,
     // Missing before migration 0003 is applied: default gracefully.
     upiId: (row.upi_id as string | null) ?? "",
+    // Missing before migration 0005 is applied: default gracefully.
+    email: (row.email as string | null) ?? "",
     createdAt: row.created_at as string,
   };
 }
@@ -209,6 +211,7 @@ export class SupabaseBackend implements DataBackend {
         role: input.role ?? "member",
         joined_at: input.joinedAt ?? new Date().toISOString(),
         ...(input.upiId !== undefined && { upi_id: input.upiId }),
+        ...(input.email !== undefined && { email: input.email }),
       })
       .select()
       .single();
@@ -224,6 +227,7 @@ export class SupabaseBackend implements DataBackend {
         ...(patch.role !== undefined && { role: patch.role }),
         ...(patch.leftAt !== undefined && { left_at: patch.leftAt }),
         ...(patch.upiId !== undefined && { upi_id: patch.upiId }),
+        ...(patch.email !== undefined && { email: patch.email }),
       })
       .eq("id", memberId)
       .select()
