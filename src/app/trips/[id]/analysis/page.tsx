@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTripFull } from "@/lib/data";
 import { computeNetBalances, minimizeTransactions } from "@/lib/settlement";
@@ -7,35 +8,36 @@ import { formatMoney } from "@/lib/money";
 import { buildUpiUri } from "@/lib/upi";
 import { countSettled, isSettlementPaid } from "@/lib/settlementProgress";
 import { getSessionMember } from "@/lib/session";
-import { CATEGORY_LABELS } from "@/lib/labels";
-import type { ExpenseCategory, Member } from "@/lib/types";
+import { CATEGORY_LABELS, formatDate } from "@/lib/labels";
+import type { ExpenseCategory } from "@/lib/types";
 import TripNav from "@/components/TripNav";
+import TripFab from "@/components/TripFab";
 import PageSkeleton from "@/components/PageSkeleton";
 import LineChart from "@/components/LineChart";
+import AreaChart from "@/components/AreaChart";
+import CategoryDonut from "@/components/CategoryDonut";
 import MemberBreakdown from "@/components/MemberBreakdown";
 import RealtimeRefresh from "@/components/RealtimeRefresh";
 import EmailSettlementForm from "@/components/EmailSettlementForm";
+import Avatar from "@/components/ui/Avatar";
+import Badge from "@/components/ui/Badge";
+import Card from "@/components/ui/Card";
+import Stat from "@/components/ui/Stat";
+import { buttonClasses } from "@/components/ui/Button";
+import { cn } from "@/components/ui/cn";
+import { IconCheck, IconExpenses } from "@/components/ui/icons";
 import { toggleSettlementPaidAction } from "@/app/actions/trips";
-
-const CATEGORY_COLORS: Record<ExpenseCategory, string> = {
-  stay: "bg-indigo-500",
-  food: "bg-amber-500",
-  transport: "bg-sky-500",
-  activities: "bg-emerald-500",
-  shopping: "bg-fuchsia-500",
-  other: "bg-slate-400",
-};
 
 // Fixed, high-contrast palette for member lines (works on light + dark).
 const LINE_COLORS = [
-  "#6366f1", // indigo
-  "#10b981", // emerald
-  "#f59e0b", // amber
-  "#f43f5e", // rose
-  "#0ea5e9", // sky
-  "#d946ef", // fuchsia
-  "#8b5cf6", // violet
-  "#14b8a6", // teal
+  "#1e3aff",
+  "#6b80ff",
+  "#8b9dff",
+  "#cbff3c",
+  "#5b5f66",
+  "#4d66ff",
+  "#a2a6ae",
+  "#1630db",
 ];
 
 export default function AnalysisPage({
@@ -46,7 +48,7 @@ export default function AnalysisPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8">
+    <div className="mx-auto w-full max-w-5xl px-4 pb-28 pt-4 sm:py-8 md:pb-8">
       <Suspense fallback={<PageSkeleton />}>
         <AnalysisContent params={params} searchParams={searchParams} />
       </Suspense>
@@ -76,12 +78,14 @@ async function AnalysisContent({
   const categoryTotals = new Map<ExpenseCategory, number>();
   const dayTotals = new Map<string, number>();
   for (const e of expenses) {
-    categoryTotals.set(e.category, (categoryTotals.get(e.category) ?? 0) + e.amountCents);
+    categoryTotals.set(
+      e.category,
+      (categoryTotals.get(e.category) ?? 0) + e.amountCents
+    );
     dayTotals.set(e.date, (dayTotals.get(e.date) ?? 0) + e.amountCents);
   }
   const categories = [...categoryTotals.entries()].sort((a, b) => b[1] - a[1]);
   const days = [...dayTotals.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  const maxCategory = Math.max(1, ...categories.map(([, v]) => v));
   const maxDay = Math.max(1, ...days.map(([, v]) => v));
   const maxPerson = Math.max(
     1,
@@ -95,36 +99,41 @@ async function AnalysisContent({
     color: LINE_COLORS[i % LINE_COLORS.length],
     values: daily.points.map((p) => p.netByMember[m.id] ?? 0),
   }));
-  const spendSeries = [
-    {
-      id: "spend",
-      label: "Cumulative spend",
-      color: "#6366f1",
-      values: daily.points.map((p) => p.cumulativeSpendCents),
-    },
-  ];
+  const spendValues = daily.points.map((p) => p.cumulativeSpendCents);
 
   const closed = trip.status === "closed";
   const settledKeys = trip.settledKeys ?? [];
   const settledCount = countSettled(settledKeys, transactions);
+  const settledPercent =
+    transactions.length === 0
+      ? 100
+      : Math.round((settledCount / transactions.length) * 100);
 
   return (
     <>
-      <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-          Analysis &amp; settlement
-        </h1>
-        {closed ? (
-          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-            Trip closed
-          </span>
-        ) : (
-          <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-            In progress
-          </span>
-        )}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="rule-dot text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
+            Trip analysis
+          </p>
+          <h1 className="mt-2 font-display text-[clamp(2.2rem,6vw,3.3rem)] leading-[1.03] tracking-tight text-ink">
+            Analysis{" "}
+            <span className="italic text-cobalt">&amp; settlement</span>
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            {trip.name} · {formatDate(trip.startDate)} –{" "}
+            {formatDate(trip.endDate)} · {trip.currency}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={closed ? "neutral" : "lime"} dot>
+            {closed ? "Trip closed" : "In progress"}
+          </Badge>
+          <Badge variant="cobalt" className="money">
+            {formatMoney(totalCents, trip.currency)} total
+          </Badge>
+        </div>
       </div>
-      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{trip.name}</p>
 
       <div className="mt-5">
         <TripNav tripId={trip.id} active="analysis" />
@@ -132,150 +141,226 @@ async function AnalysisContent({
       </div>
 
       {error ? (
-        <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+        <p
+          role="alert"
+          className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300"
+        >
           {error}
         </p>
       ) : null}
 
       {expenses.length === 0 ? (
-        <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
-          Add some expenses to see the analysis and settlement.
-        </div>
+        <Card variant="dashed" className="mt-6 px-6 py-12 text-center">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-cobalt-tint text-cobalt">
+            <IconExpenses className="h-6 w-6" />
+          </span>
+          <h2 className="mt-3 font-sans text-lg font-bold tracking-tight text-ink">
+            No expenses to analyse yet
+          </h2>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-muted">
+            Add some expenses and this page becomes a live dashboard with
+            categories, balances and a settlement plan.
+          </p>
+          <Link
+            href={`/trips/${trip.id}/expenses#expense-form`}
+            className={buttonClasses({ className: "mt-5" })}
+          >
+            Add the first expense
+          </Link>
+        </Card>
       ) : (
         <>
-          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
-            <MetricCard
+          <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Stat
+              accent
               label="Total trip cost"
               value={formatMoney(totalCents, trip.currency)}
+              hint={`${expenses.length} expense${expenses.length === 1 ? "" : "s"}`}
             />
-            <MetricCard label="Expenses" value={`${expenses.length}`} />
-            <MetricCard
-              label="Settlement payments"
+            <Stat
+              label="Categories"
+              value={`${categories.length}`}
+              hint={categories
+                .slice(0, 2)
+                .map(([c]) => CATEGORY_LABELS[c])
+                .join(" · ")}
+            />
+            <Stat
+              label="Settlement"
               value={`${transactions.length}`}
+              hint={`payment${transactions.length === 1 ? "" : "s"} to settle`}
+            />
+            <Stat
+              label="Settled"
+              value={`${settledPercent}%`}
+              hint={`${settledCount} of ${transactions.length} done`}
             />
           </div>
 
-          <Card title="Category breakdown">
-            <div className="space-y-3">
-              {categories.map(([category, value]) => (
-                <div key={category}>
-                  <div className="mb-1 flex items-center justify-between text-sm">
-                    <span className="font-medium text-slate-700 dark:text-slate-300">
-                      {CATEGORY_LABELS[category]}
-                    </span>
-                    <span className="text-slate-500 dark:text-slate-400">
-                      {formatMoney(value, trip.currency)}
-                    </span>
-                  </div>
-                  <div className="h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                    <div
-                      className={`h-full rounded-full ${CATEGORY_COLORS[category]}`}
-                      style={{ width: `${(value / maxCategory) * 100}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            <Card className="p-5 sm:p-6">
+              <CardTitle
+                eyebrow="Where it went"
+                title="Category breakdown"
+                description="Every rupee grouped by the kind of expense."
+              />
+              <div className="mt-5">
+                <CategoryDonut
+                  categories={categories}
+                  totalCents={totalCents}
+                  currency={trip.currency}
+                />
+              </div>
+            </Card>
+
+            <Card className="p-5 sm:p-6">
+              <CardTitle
+                eyebrow="Pace"
+                title="Cumulative spend"
+                description="Trip spend accumulated day by day as expenses are logged."
+              />
+              <div className="mt-4">
+                <AreaChart
+                  labels={labels}
+                  values={spendValues}
+                  currency={trip.currency}
+                  ariaLabel="Area chart of cumulative trip spend over the trip"
+                />
+              </div>
+            </Card>
+          </div>
+
+          <Card className="mt-4 p-5 sm:p-6">
+            <CardTitle
+              eyebrow="Running"
+              title="Balance over time"
+              description="Each line is a member's running net balance. Above zero means they are owed; below zero means they owe."
+            />
+            <div className="mt-4">
+              <LineChart
+                labels={labels}
+                series={balanceSeries}
+                currency={trip.currency}
+                ariaLabel="Line chart of each member's running net balance over the trip"
+              />
             </div>
           </Card>
 
-          <Card title="Day-wise spending trend">
-            <div className="flex h-44 items-end gap-2">
-              {days.map(([date, value]) => (
-                <div key={date} className="flex flex-1 flex-col items-center gap-1">
-                  <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                    {formatMoney(value, trip.currency)}
-                  </span>
+          <div className="mt-4 grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
+            <Card className="self-start p-5 sm:p-6">
+              <CardTitle
+                eyebrow="Day by day"
+                title="Daily spend"
+                description="Which days carried the budget."
+              />
+              <div className="mt-5 flex h-40 gap-1.5 sm:gap-2">
+                {days.map(([date, value]) => (
                   <div
-                    className="w-full rounded-t-md bg-indigo-500"
-                    style={{ height: `${Math.max((value / maxDay) * 100, 3)}%` }}
-                  />
-                  <span className="text-[10px] text-slate-400 dark:text-slate-500">
-                    {new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
-                      day: "numeric",
-                      month: "short",
-                    })}
-                  </span>
-                </div>
-              ))}
+                    key={date}
+                    className="group flex min-w-0 flex-1 flex-col gap-1"
+                    title={`${formatDate(date)} · ${formatMoney(
+                      value,
+                      trip.currency
+                    )}`}
+                  >
+                    <div className="flex min-h-0 flex-1 items-end">
+                      <div
+                        className="w-full rounded-t-md bg-cobalt/80 transition-colors group-hover:bg-cobalt"
+                        style={{
+                          height: `${Math.max((value / maxDay) * 100, 4)}%`,
+                        }}
+                      />
+                    </div>
+                    <span className="text-center text-[9px] text-muted">
+                      {new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                      })}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+
+            <Card className="p-5 sm:p-6">
+              <CardTitle
+                eyebrow="Fair share"
+                title="Who paid vs consumed"
+                description="Net balance = paid − consumed. Expand a member to see the expenses behind their share."
+              />
+              <div className="mt-4 space-y-2">
+                {balances.map((balance) => {
+                  const member = members.find((m) => m.id === balance.memberId);
+                  if (!member) return null;
+                  return (
+                    <MemberBreakdown
+                      key={balance.memberId}
+                      member={member}
+                      balance={balance}
+                      members={members}
+                      expenses={expenses}
+                      currency={trip.currency}
+                      maxPerson={maxPerson}
+                    />
+                  );
+                })}
+              </div>
+            </Card>
+          </div>
+
+          <Card className="mt-4 p-5 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <CardTitle
+                eyebrow="Final step"
+                title="Settlement plan"
+                description="The fewest payments needed to settle every balance."
+              />
+              <Badge
+                variant={
+                  transactions.length === 0 || settledCount === transactions.length
+                    ? "lime"
+                    : "cobalt"
+                }
+              >
+                {settledCount}/{transactions.length} settled
+              </Badge>
             </div>
-          </Card>
 
-          <Card title="Balance over time">
-            <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-              Each line is a member&apos;s running net balance after each day&apos;s
-              expenses. Above zero means they are owed money; below zero means they
-              owe.
-            </p>
-            <LineChart
-              labels={labels}
-              series={balanceSeries}
-              currency={trip.currency}
-              ariaLabel="Line chart of each member's running net balance over the trip"
-            />
-          </Card>
-
-          <Card title="Cumulative spend">
-            <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-              Trip spend accumulated day by day as expenses are logged.
-            </p>
-            <LineChart
-              labels={labels}
-              series={spendSeries}
-              currency={trip.currency}
-              ariaLabel="Line chart of cumulative trip spend over the trip"
-            />
-          </Card>
-
-          <Card title="Who paid vs. consumed">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Net balance = <strong>paid</strong> − <strong>consumed</strong>.
-              Expand a member to see the exact expenses behind their share.
-            </p>
-            <div className="mt-3 space-y-2.5">
-              {balances.map((b) => {
-                const member = members.find((m) => m.id === b.memberId)!;
-                return (
-                  <MemberBreakdown
-                    key={b.memberId}
-                    member={member}
-                    balance={b}
-                    members={members}
-                    expenses={expenses}
-                    currency={trip.currency}
-                    maxPerson={maxPerson}
-                  />
-                );
-              })}
-            </div>
-          </Card>
-
-          <Card title="Settlement plan">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Minimal number of payments to settle every balance.
-            </p>
             {transactions.length === 0 ? (
-              <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-                Everyone is settled — no payments needed. 🎉
-              </p>
+              <div className="mt-4 flex items-center gap-3 rounded-2xl border border-lime/70 bg-lime/15 px-4 py-3">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-lime text-lime-ink">
+                  <IconCheck className="h-4 w-4" />
+                </span>
+                <p className="text-sm font-medium text-ink">
+                  Everyone is settled — no payments needed.
+                </p>
+              </div>
             ) : (
               <>
-                <div className="mt-3">
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    {settledCount} of {transactions.length}{" "}
-                    {transactions.length === 1 ? "payment" : "payments"} settled
-                  </p>
-                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div className="mt-4">
+                  <div className="mb-1.5 flex items-center justify-between text-xs">
+                    <span className="text-muted">
+                      {settledCount} of {transactions.length}{" "}
+                      {transactions.length === 1 ? "payment" : "payments"} settled
+                    </span>
+                    <span className="money font-semibold text-ink">
+                      {settledPercent}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-line">
                     <div
-                      className="h-full rounded-full bg-emerald-500"
-                      style={{
-                        width: `${(settledCount / transactions.length) * 100}%`,
-                      }}
+                      className="h-full rounded-full bg-lime transition-[width] duration-500"
+                      style={{ width: `${settledPercent}%` }}
                     />
                   </div>
                 </div>
-                <ul className="mt-3 space-y-2">
+
+                <ul className="mt-4 space-y-2">
                   {transactions.map((t, i) => {
                     const creditor = members.find((m) => m.id === t.toMemberId);
+                    const debtor = members.find((m) => m.id === t.fromMemberId);
+                    const fromName = debtor?.name ?? "Unknown";
+                    const toName = creditor?.name ?? "Unknown";
                     const paid = isSettlementPaid(settledKeys, t);
                     const upiUri = creditor
                       ? buildUpiUri({
@@ -286,80 +371,113 @@ async function AnalysisContent({
                           note: `${trip.name} settlement`,
                         })
                       : null;
+
                     return (
                       <li
                         key={`${t.fromMemberId}-${t.toMemberId}-${i}`}
-                        className={`flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2.5 ${
+                        className={cn(
+                          "rounded-2xl border p-3 transition-colors sm:p-4",
                           paid
-                            ? "border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/30"
-                            : "border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/40"
-                        }`}
+                            ? "border-lime/70 bg-lime/10"
+                            : "border-line bg-canvas/40"
+                        )}
                       >
-                        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">
-                          {i + 1}
-                        </span>
-                        <span className="text-sm text-slate-700 dark:text-slate-300">
-                          <strong>{memberName(t.fromMemberId, members)}</strong> pays{" "}
-                          <strong>{memberName(t.toMemberId, members)}</strong>
-                        </span>
-                        <span
-                          className={`ml-auto font-semibold text-slate-900 dark:text-slate-100 ${
-                            paid ? "line-through opacity-70" : ""
-                          }`}
-                        >
-                          {formatMoney(t.amountCents, trip.currency)}
-                        </span>
-                        {upiUri ? (
-                          <a
-                            href={upiUri}
-                            aria-label={`Pay ${creditor?.name} ${formatMoney(
-                              t.amountCents,
-                              trip.currency
-                            )} via UPI`}
-                            className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:border-slate-700 dark:text-indigo-400 dark:hover:bg-indigo-950/50"
-                          >
-                            Pay via UPI
-                          </a>
-                        ) : null}
-                        <form action={toggleSettlementPaidAction}>
-                          <input type="hidden" name="tripId" value={trip.id} />
-                          <input
-                            type="hidden"
-                            name="fromMemberId"
-                            value={t.fromMemberId}
-                          />
-                          <input
-                            type="hidden"
-                            name="toMemberId"
-                            value={t.toMemberId}
-                          />
-                          <input
-                            type="hidden"
-                            name="amountCents"
-                            value={t.amountCents}
-                          />
-                          <button
-                            type="submit"
-                            aria-pressed={paid}
-                            aria-label={`${paid ? "Mark unpaid" : "Mark paid"}: ${memberName(
-                              t.fromMemberId,
-                              members
-                            )} to ${memberName(t.toMemberId, members)}`}
-                            className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
-                              paid
-                                ? "border-emerald-300 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950/60"
-                                : "border-slate-300 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                            }`}
-                          >
-                            {paid ? "Paid ✓" : "Mark paid"}
-                          </button>
-                        </form>
+                        <div className="flex items-center gap-3">
+                          <span className="flex shrink-0 items-center">
+                            <Avatar name={fromName} size="sm" ring />
+                            <span
+                              aria-hidden
+                              className="relative z-10 -mx-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-line bg-surface text-[9px] text-muted"
+                            >
+                              →
+                            </span>
+                            <Avatar name={toName} size="sm" ring />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm text-ink">
+                              <span className="font-semibold">{fromName}</span>{" "}
+                              <span className="text-muted">pays</span>{" "}
+                              <span className="font-semibold">{toName}</span>
+                            </p>
+                            <p
+                              className={cn(
+                                "money mt-0.5 text-lg font-semibold tracking-tight",
+                                paid ? "text-muted line-through" : "text-ink"
+                              )}
+                            >
+                              {formatMoney(t.amountCents, trip.currency)}
+                            </p>
+                          </div>
+                          {paid ? (
+                            <Badge variant="success" className="shrink-0">
+                              Paid ✓
+                            </Badge>
+                          ) : (
+                            <span className="hidden shrink-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted sm:block">
+                              Transfer {i + 1}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          {upiUri ? (
+                            <a
+                              href={upiUri}
+                              aria-label={`Pay ${toName} ${formatMoney(
+                                t.amountCents,
+                                trip.currency
+                              )} via UPI`}
+                              className={buttonClasses({
+                                variant: "secondary",
+                                size: "sm",
+                              })}
+                            >
+                              Pay via UPI
+                            </a>
+                          ) : (
+                            <span className="text-[11px] text-muted">
+                              No UPI on file
+                            </span>
+                          )}
+                          <form action={toggleSettlementPaidAction}>
+                            <input type="hidden" name="tripId" value={trip.id} />
+                            <input
+                              type="hidden"
+                              name="fromMemberId"
+                              value={t.fromMemberId}
+                            />
+                            <input
+                              type="hidden"
+                              name="toMemberId"
+                              value={t.toMemberId}
+                            />
+                            <input
+                              type="hidden"
+                              name="amountCents"
+                              value={t.amountCents}
+                            />
+                            <button
+                              type="submit"
+                              aria-pressed={paid}
+                              aria-label={`${
+                                paid ? "Mark unpaid" : "Mark paid"
+                              }: ${fromName} to ${toName}`}
+                              className={buttonClasses({
+                                variant: paid ? "ghost" : "secondary",
+                                size: "sm",
+                              })}
+                            >
+                              {paid ? "Mark unpaid" : "Mark paid"}
+                            </button>
+                          </form>
+                        </div>
                       </li>
                     );
                   })}
                 </ul>
               </>
             )}
+
             <EmailSettlementForm
               tripId={trip.id}
               defaultEmail={me?.email ?? ""}
@@ -367,38 +485,32 @@ async function AnalysisContent({
           </Card>
         </>
       )}
+
+      <TripFab tripId={trip.id} />
     </>
   );
 }
 
-function memberName(id: string, members: Member[]): string {
-  return members.find((m) => m.id === id)?.name ?? "Unknown";
-}
-
-function MetricCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
-        {label}
-      </p>
-      <p className="mt-1 text-xl font-bold text-slate-900 dark:text-slate-100">
-        {value}
-      </p>
-    </div>
-  );
-}
-
-function Card({
+function CardTitle({
+  eyebrow,
   title,
-  children,
+  description,
 }: {
+  eyebrow: string;
   title: string;
-  children: React.ReactNode;
+  description?: string;
 }) {
   return (
-    <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-      <h2 className="font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
-      <div className="mt-4">{children}</div>
-    </section>
+    <div>
+      <p className="rule-dot text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">
+        {eyebrow}
+      </p>
+      <h2 className="mt-2 font-sans text-lg font-bold tracking-tight text-ink">
+        {title}
+      </h2>
+      {description ? (
+        <p className="mt-1 text-xs leading-relaxed text-muted">{description}</p>
+      ) : null}
+    </div>
   );
 }

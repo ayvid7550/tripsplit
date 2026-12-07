@@ -5,6 +5,9 @@ import {
   emailSettlementAction,
   type EmailSettlementResponse,
 } from "@/app/actions/email";
+import { buttonClasses } from "@/components/ui/Button";
+import { inputClass } from "@/components/ui/form";
+import { IconMail } from "@/components/ui/icons";
 
 /**
  * Compact "email the settlement to me" form. Shows the server action's friendly
@@ -35,41 +38,49 @@ export default function EmailSettlementForm({
   }
 
   return (
-    <form
-      action={submit}
-      className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800"
-    >
+    <form action={submit} className="mt-4 border-t border-line pt-4">
       <input type="hidden" name="tripId" value={tripId} />
-      <div className="flex flex-wrap items-center gap-2">
+      <label
+        htmlFor="settlement-email"
+        className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.14em] text-muted"
+      >
+        Email me this plan
+      </label>
+      <div className="flex flex-col gap-2 sm:flex-row">
         <input
+          id="settlement-email"
           name="recipient"
           type="email"
           defaultValue={defaultEmail}
           placeholder="you@email.com"
           aria-label="Email address to receive the settlement"
-          className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400"
+          className={inputClass}
         />
         <button
           type="submit"
           disabled={pending}
-          className="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-wait disabled:opacity-60"
+          className={buttonClasses({
+            variant: "secondary",
+            className: "shrink-0 disabled:cursor-wait",
+          })}
         >
-          {pending ? "Sending…" : "Email settlement to me"}
+          <IconMail className="h-4 w-4" />
+          {pending ? "Sending…" : "Email settlement"}
         </button>
       </div>
       {result ? (
         <p
           role="status"
-          className={`mt-2 rounded-lg px-3 py-2 text-sm ${
+          className={`mt-2 rounded-xl border px-3 py-2 text-sm ${
             result.ok
-              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
-              : "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+              ? "border-lime/70 bg-lime/15 text-ink dark:border-lime/40 dark:bg-lime/10 dark:text-lime"
+              : "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300"
           }`}
         >
           {result.message}
         </p>
       ) : null}
-      <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">
+      <p className="mt-2 text-[11px] text-muted">
         Needs an email on your member row plus a RESEND_API_KEY on the server.
       </p>
     </form>

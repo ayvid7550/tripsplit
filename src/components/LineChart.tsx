@@ -75,7 +75,7 @@ export default function LineChart({
 }: LineChartProps) {
   if (labels.length === 0 || series.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-slate-200 px-4 py-10 text-center text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">
+      <p className="rounded-xl border border-dashed border-line px-4 py-10 text-center text-sm text-muted">
         Not enough data to draw this chart yet.
       </p>
     );
@@ -114,7 +114,7 @@ export default function LineChart({
         {series.map((s) => (
           <span
             key={s.id}
-            className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300"
+            className="inline-flex items-center gap-1.5 text-xs text-muted"
           >
             <span
               className="h-2 w-2.5 rounded-full"
@@ -128,7 +128,7 @@ export default function LineChart({
 
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        className="h-auto w-full overflow-visible"
+        className="chart-in h-auto w-full overflow-visible"
         role="img"
         aria-label={ariaLabel}
       >
@@ -140,7 +140,7 @@ export default function LineChart({
               x2={WIDTH - PADDING.right}
               y1={tick.y}
               y2={tick.y}
-              className="stroke-slate-200 dark:stroke-slate-800"
+              className="stroke-line"
               strokeWidth={1}
             />
             <text
@@ -148,7 +148,7 @@ export default function LineChart({
               y={tick.y}
               textAnchor="end"
               dominantBaseline="middle"
-              className="fill-slate-400 text-[10px] dark:fill-slate-500"
+              className="fill-muted text-[10px]"
             >
               {compactMoney(Math.round(tick.value), currency)}
             </text>
@@ -162,7 +162,7 @@ export default function LineChart({
             x2={WIDTH - PADDING.right}
             y1={y(0)}
             y2={y(0)}
-            className="stroke-slate-400 dark:stroke-slate-600"
+            className="stroke-muted/70"
             strokeWidth={1.25}
             strokeDasharray="4 4"
           />
@@ -176,7 +176,7 @@ export default function LineChart({
               x={x(i)}
               y={HEIGHT - PADDING.bottom + 16}
               textAnchor={i === 0 ? "start" : i === labels.length - 1 ? "end" : "middle"}
-              className="fill-slate-400 text-[10px] dark:fill-slate-500"
+              className="fill-muted text-[10px]"
             >
               {shortDate(label)}
             </text>
@@ -211,7 +211,7 @@ export default function LineChart({
       </svg>
 
       {xCaption ? (
-        <figcaption className="mt-2 text-right text-[10px] uppercase tracking-wide text-slate-400 dark:text-slate-500">
+        <figcaption className="mt-2 text-right text-[10px] uppercase tracking-wide text-muted">
           {xCaption}
         </figcaption>
       ) : null}
