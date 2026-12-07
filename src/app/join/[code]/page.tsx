@@ -52,7 +52,7 @@ async function JoinContent({ params }: { params: Promise<{ code: string }> }) {
           </span>
           <span>{trip.destination}</span>
         </p>
-        <p className="mt-2 font-mono text-[11px] tracking-[0.16em] text-white/60">
+        <p className="mt-2 font-mono text-[11px] tracking-[0.16em] text-white/75">
           Join code {trip.joinCode}
         </p>
       </div>

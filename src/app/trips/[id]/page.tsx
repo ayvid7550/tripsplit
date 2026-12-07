@@ -193,13 +193,13 @@ async function TripDetail({
                 </span>
                 <span>{trip.currency}</span>
               </p>
-              <p className="mt-1 text-xs text-white/60">
+              <p className="mt-1 text-xs text-white/75">
                 {formatDate(trip.startDate)} – {formatDate(trip.endDate)}
               </p>
 
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 <AvatarStack members={activeMembers} size="sm" max={6} />
-                <p className="text-xs text-white/70">
+                <p className="text-xs text-white/80">
                   {activeMembers.length} traveler
                   {activeMembers.length === 1 ? "" : "s"} · {stops.length} stop
                   {stops.length === 1 ? "" : "s"} · {expenses.length} expense
@@ -210,13 +210,13 @@ async function TripDetail({
 
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-2xl bg-white/10 p-4 backdrop-blur-[1px]">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-white/65">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-white/80">
                   Total spend
                 </p>
                 <p className="money mt-1 font-display text-[clamp(1.5rem,4.5vw,2.1rem)] leading-none">
                   {formatMoney(totalCents, trip.currency)}
                 </p>
-                <p className="mt-2 text-[11px] text-white/55">
+                <p className="mt-2 text-[11px] text-white/75">
                   {transactions.length} settlement payment
                   {transactions.length === 1 ? "" : "s"}
                 </p>
@@ -233,7 +233,7 @@ async function TripDetail({
                 <p
                   className={cn(
                     "text-[10px] font-semibold uppercase tracking-[0.15em]",
-                    me ? "text-lime-ink/60" : "text-white/65"
+                    me ? "text-lime-ink/75" : "text-white/80"
                   )}
                 >
                   Your balance
@@ -244,7 +244,7 @@ async function TripDetail({
                 <p
                   className={cn(
                     "mt-2 text-[11px]",
-                    me ? "text-lime-ink/60" : "text-white/55"
+                    me ? "text-lime-ink/75" : "text-white/75"
                   )}
                 >
                   {me
@@ -274,7 +274,7 @@ async function TripDetail({
         </p>
       ) : null}
 
-      <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <QuickAction
           href={`/trips/${trip.id}/route`}
           icon={<IconRoute className="h-5 w-5" />}
@@ -329,15 +329,15 @@ function QuickAction({
 }) {
   return (
     <Link href={href} prefetch={false} className="group block">
-      <Card interactive className="h-full p-4">
+      <Card interactive className="h-full p-3.5 sm:p-4">
         <div className="flex items-start justify-between gap-2">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-cobalt-tint text-cobalt">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cobalt-tint text-cobalt sm:h-10 sm:w-10 sm:rounded-2xl">
             {icon}
           </span>
           <IconArrowUpRight className="h-4 w-4 text-muted transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transform-none" />
         </div>
         <p className="mt-3 text-sm font-bold tracking-tight text-ink">{title}</p>
-        <p className="mt-0.5 text-xs leading-relaxed text-muted">{meta}</p>
+        <p className="mt-0.5 text-[11px] leading-relaxed text-muted">{meta}</p>
       </Card>
     </Link>
   );

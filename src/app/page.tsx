@@ -89,15 +89,15 @@ export default function Home({
               </Badge>
             </div>
 
-            <h1 className="hero-rise mt-5 font-display text-[clamp(2.85rem,10.5vw,5.4rem)] leading-[1.01] tracking-[-0.015em] text-ink">
-              <span className="block" style={{ animationDelay: "60ms" }}>
+            <h1 className="mt-5 font-display text-[clamp(2.85rem,10.5vw,5.4rem)] leading-[1.01] tracking-[-0.015em] text-ink">
+              <span className="hero-rise block" style={{ animationDelay: "40ms" }}>
                 Plan the trip.
               </span>
-              <span className="block" style={{ animationDelay: "120ms" }}>
+              <span className="hero-rise block" style={{ animationDelay: "110ms" }}>
                 Split the bill.
               </span>
               <span
-                className="block"
+                className="hero-rise block"
                 style={{ animationDelay: "180ms" }}
               >
                 <span className="relative inline-block">
@@ -319,7 +319,7 @@ export default function Home({
                   <p
                     className={
                       index === 0
-                        ? "mt-1.5 text-sm leading-relaxed text-canvas/70"
+                        ? "mt-1.5 text-sm leading-relaxed text-canvas/80"
                         : "mt-1.5 text-sm leading-relaxed text-muted"
                     }
                   >
@@ -376,30 +376,33 @@ async function JoinSection({
         />
         <div className="relative grid gap-8 p-6 sm:p-10 lg:grid-cols-[1fr_0.9fr] lg:items-center">
           <div>
-            <p className="rule-dot text-[11px] font-semibold uppercase tracking-[0.2em] text-canvas/60">
+            <p className="rule-dot text-[11px] font-semibold uppercase tracking-[0.2em] text-canvas/80">
               Have a code?
             </p>
             <h2 className="mt-3 font-display text-[clamp(2.2rem,6vw,3.5rem)] leading-[1.05] text-canvas">
               Jump into a{" "}
               <span className="italic text-lime">trip.</span>
             </h2>
-            <p className="mt-3 max-w-md text-sm leading-relaxed text-canvas/70">
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-canvas/80">
               Enter the join code your friend shared and add your name. No
               signup, no password — you can log expenses straight away.
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
-              <Badge variant="cobalt" className="border-cobalt/40 bg-cobalt/20 text-canvas">
-                Late joiners welcome
-              </Badge>
-              <Badge variant="cobalt" className="border-cobalt/40 bg-cobalt/20 text-canvas">
-                Early leavers handled
-              </Badge>
+              {["Late joiners welcome", "Early leavers handled"].map((label) => (
+                <span
+                  key={label}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-canvas/20 bg-canvas/10 px-2.5 py-0.5 text-[11px] font-semibold text-canvas"
+                >
+                  <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-lime" />
+                  {label}
+                </span>
+              ))}
             </div>
           </div>
 
           <form action={joinTripAction} className="space-y-3">
             <div>
-              <label htmlFor="home-join-code" className={`${labelClass} text-canvas/60`}>
+              <label htmlFor="home-join-code" className={`${labelClass} text-canvas/80`}>
                 Join code
               </label>
               <input
@@ -412,7 +415,7 @@ async function JoinSection({
               />
             </div>
             <div>
-              <label htmlFor="home-join-name" className={`${labelClass} text-canvas/60`}>
+              <label htmlFor="home-join-name" className={`${labelClass} text-canvas/80`}>
                 Your name
               </label>
               <input
@@ -424,8 +427,8 @@ async function JoinSection({
               />
             </div>
             <div>
-              <label htmlFor="home-join-email" className={`${labelClass} text-canvas/60`}>
-                Email <span className="normal-case tracking-normal text-canvas/40">(optional)</span>
+              <label htmlFor="home-join-email" className={`${labelClass} text-canvas/80`}>
+                Email <span className="normal-case tracking-normal text-canvas/65">(optional)</span>
               </label>
               <input
                 id="home-join-email"

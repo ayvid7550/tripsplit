@@ -8,7 +8,7 @@ export default function SiteHeader() {
       <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-2 px-4">
         <Link
           href="/"
-          className="group inline-flex items-center gap-2.5 rounded-lg text-ink"
+          className="group inline-flex min-h-11 items-center gap-2.5 rounded-lg text-ink"
           aria-label="TripSplit home"
         >
           <span className="relative flex h-8 w-8 items-center justify-center rounded-[10px] bg-cobalt text-sm font-bold text-white shadow-[0_8px_18px_-10px_rgba(30,58,255,0.9)]">

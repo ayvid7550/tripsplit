@@ -109,7 +109,9 @@ export default function TripNav({
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
                     "relative flex min-h-[3.5rem] flex-col items-center justify-center gap-1 px-1 py-1.5 text-[10px] font-semibold transition-colors",
-                    isActive ? "text-cobalt" : "text-muted hover:text-ink"
+                    isActive
+                      ? "text-cobalt dark:text-[#a9b6ff]"
+                      : "text-muted hover:text-ink"
                   )}
                 >
                   {isActive ? (
