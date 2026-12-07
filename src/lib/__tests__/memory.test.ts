@@ -150,6 +150,150 @@ describe("MemoryStore CRUD", () => {
   });
 });
 
+describe("MemoryStore.cloneTrip", () => {
+  it("deep-copies the demo trip into an independent active sandbox", async () => {
+    const store = new MemoryStore();
+    store.seedDemo();
+
+    const sourceMembers = await store.listMembers("trip-demo");
+    const sourceExpenses = await store.listExpenses("trip-demo");
+
+    const clone = await store.cloneTrip("trip-demo");
+    expect(clone).not.toBeNull();
+    const sandbox = clone!;
+    expect(sandbox.id).not.toBe("trip-demo");
+    expect(sandbox.name).toBe("Rajasthan Trip (demo)");
+    expect(sandbox.joinCode).not.toBe("RAJ123");
+    expect(sandbox.status).toBe("active");
+    expect(sandbox.settledKeys).toEqual([]);
+
+    const clonedMembers = await store.listMembers(sandbox.id);
+    expect(clonedMembers.map((m) => m.name)).toEqual(
+      sourceMembers.map((m) => m.name)
+    );
+    expect(clonedMembers.map((m) => m.role)).toEqual(
+      sourceMembers.map((m) => m.role)
+    );
+    expect(clonedMembers.map((m) => m.joinedAt)).toEqual(
+      sourceMembers.map((m) => m.joinedAt)
+    );
+    expect(clonedMembers.map((m) => m.upiId)).toEqual(
+      sourceMembers.map((m) => m.upiId)
+    );
+    expect(
+      clonedMembers.some((m) => sourceMembers.some((s) => s.id === m.id))
+    ).toBe(false);
+    expect(await store.listExpenses(sandbox.id)).toHaveLength(
+      sourceExpenses.length
+    );
+
+    // The canonical demo is untouched.
+    expect(await store.getTrip("trip-demo")).toMatchObject({
+      name: "Rajasthan Trip",
+      joinCode: "RAJ123",
+      status: "active",
+    });
+    expect((await store.listMembers("trip-demo")).map((m) => m.id)).toEqual(
+      sourceMembers.map((m) => m.id)
+    );
+    expect((await store.listExpenses("trip-demo")).map((e) => e.id)).toEqual(
+      sourceExpenses.map((e) => e.id)
+    );
+  });
+
+  it("remaps member, stop and expense references in the clone", async () => {
+    const store = new MemoryStore();
+    const trip = await store.createTrip({
+      name: "Goa Trip",
+      origin: "A",
+      destination: "B",
+      startDate: "2026-02-01",
+      endDate: "2026-02-05",
+      currency: "INR",
+      adminName: "Admin",
+    });
+    const [admin] = await store.listMembers(trip.id);
+    const bob = await store.addMember(trip.id, {
+      name: "Bob",
+      joinedAt: "2026-02-01T09:00:00.000Z",
+      upiId: "bob@upi",
+      email: "bob@example.com",
+    });
+    await store.addStop(trip.id, { name: "Mid", position: 1 });
+    const legs = await store.listLegs(trip.id);
+    await store.updateLeg(legs[0].id, { mode: "train", notes: "First leg" });
+
+    const expense = await store.addExpense(trip.id, {
+      title: "Lunch",
+      amountCents: 300,
+      category: "food",
+      date: "2026-02-01",
+      paidByMemberId: bob.id,
+      splitType: "exact",
+      exactAmounts: { [admin.id]: 120, [bob.id]: 180 },
+      explicitIncludeIds: [bob.id],
+      explicitExcludeIds: [admin.id],
+      isFixedCost: true,
+    });
+    await store.updateTrip(trip.id, {
+      status: "closed",
+      settledKeys: ["a|b|1"],
+    });
+
+    const clone = (await store.cloneTrip(trip.id))!;
+    const clonedMembers = await store.listMembers(clone.id);
+    const cloneAdmin = clonedMembers.find((m) => m.name === admin.name)!;
+    const cloneBob = clonedMembers.find((m) => m.name === "Bob")!;
+    expect(cloneBob).toMatchObject({
+      upiId: "bob@upi",
+      email: "bob@example.com",
+      joinedAt: bob.joinedAt,
+    });
+
+    const clonedStops = await store.listStops(clone.id);
+    expect(clonedStops.map((s) => s.name)).toEqual(["A", "Mid", "B"]);
+    expect(clonedStops.map((s) => s.order)).toEqual([0, 1, 2]);
+
+    const clonedLegs = await store.listLegs(clone.id);
+    expect(clonedLegs).toHaveLength(2);
+    expect(clonedLegs[0]).toMatchObject({ mode: "train", notes: "First leg" });
+    const clonedStopIds = new Set(clonedStops.map((s) => s.id));
+    for (const leg of clonedLegs) {
+      expect(clonedStopIds.has(leg.fromStopId)).toBe(true);
+      expect(clonedStopIds.has(leg.toStopId)).toBe(true);
+    }
+
+    const clonedExpenses = await store.listExpenses(clone.id);
+    expect(clonedExpenses).toHaveLength(1);
+    expect(clonedExpenses[0]).toMatchObject({
+      title: "Lunch",
+      amountCents: 300,
+      category: "food",
+      date: "2026-02-01",
+      splitType: "exact",
+      isFixedCost: true,
+      paidByMemberId: cloneBob.id,
+      exactAmounts: { [cloneAdmin.id]: 120, [cloneBob.id]: 180 },
+      explicitIncludeIds: [cloneBob.id],
+      explicitExcludeIds: [cloneAdmin.id],
+      createdAt: expense.createdAt,
+    });
+    expect(clone.status).toBe("active");
+    expect(clone.settledKeys).toEqual([]);
+
+    // The source keeps its own references and status.
+    const sourceExpenses = await store.listExpenses(trip.id);
+    expect(sourceExpenses[0]).toMatchObject({
+      paidByMemberId: bob.id,
+      exactAmounts: { [admin.id]: 120, [bob.id]: 180 },
+    });
+    expect((await store.getTrip(trip.id))!.status).toBe("closed");
+    expect((await store.listStops(trip.id)).map((s) => s.id)).not.toContain(
+      clonedStops[0].id
+    );
+  });
+});
+
 describe("MemoryStore demo seed", () => {
   it("seeds the Rajasthan trip with members, stops, legs and expenses", async () => {
     const store = new MemoryStore();

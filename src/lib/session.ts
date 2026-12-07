@@ -10,6 +10,8 @@ import { getTripMembers } from "./data";
 import type { Member } from "./types";
 
 export const SESSION_COOKIE = "ts_session";
+/** Remembers the per-browser sandbox trip created for `/demo`. */
+export const DEMO_SANDBOX_COOKIE = "ts_demo";
 const SECRET = process.env.SESSION_SECRET ?? "dev-only-insecure-secret-change-me";
 
 export type SessionMap = Record<string, string>;
@@ -75,6 +77,27 @@ export const getSessionMember = cache(
     return members.find((m) => m.id === id) ?? null;
   }
 );
+
+/**
+ * The demo sandbox trip id for this browser, or null if it has not opened
+ * `/demo` yet. Stored in its own signed cookie so it survives across visits
+ * without affecting the canonical demo trip.
+ */
+export async function getDemoSandboxId(): Promise<string | null> {
+  const store = await cookies();
+  const map = decodeSessionValue(store.get(DEMO_SANDBOX_COOKIE)?.value);
+  return typeof map.id === "string" && map.id ? map.id : null;
+}
+
+/** Remember the per-browser demo sandbox trip (call only in actions/route handlers). */
+export async function setDemoSandboxId(id: string): Promise<void> {
+  const store = await cookies();
+  store.set(
+    DEMO_SANDBOX_COOKIE,
+    encodeSessionValue({ id }),
+    SESSION_COOKIE_OPTIONS
+  );
+}
 
 /**
  * Whether the current browser may manage this trip (members/roles/settings).

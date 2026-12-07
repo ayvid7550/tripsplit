@@ -1,30 +1,45 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { getBackend } from "@/lib/store";
+import { getBackend, type DataBackend } from "@/lib/store";
 import {
-  SESSION_COOKIE,
-  SESSION_COOKIE_OPTIONS,
-  decodeSessionValue,
-  encodeSessionValue,
+  getDemoSandboxId,
+  setDemoSandboxId,
+  setSessionMember,
 } from "@/lib/session";
 
 /**
- * Backend-agnostic demo entry point. Finds the demo trip by join code RAJ123
- * (present on both the in-memory seed and Supabase seed), signs this browser in
- * as the demo admin so evaluators can try admin actions, then redirects to it.
+ * Backend-agnostic demo entry point. The canonical demo trip (join code RAJ123)
+ * is never edited: the first time a browser opens `/demo` we deep-clone it into
+ * a per-browser sandbox, remember that sandbox in a cookie, and sign the visitor
+ * in as the sandbox admin. Returning visitors are sent straight to their own
+ * clone. The canonical Supabase/memory seed therefore stays pristine.
  */
 export async function GET(request: NextRequest) {
   const backend = getBackend();
-  const trip = await backend.getTripByJoinCode("RAJ123");
-  if (!trip) return NextResponse.redirect(new URL("/trips", request.url));
 
-  const members = await backend.listMembers(trip.id);
-  const admin = members.find((m) => m.role === "admin");
-
-  const res = NextResponse.redirect(new URL(`/trips/${trip.id}`, request.url));
-  if (admin) {
-    const existing = decodeSessionValue(request.cookies.get(SESSION_COOKIE)?.value);
-    existing[trip.id] = admin.id;
-    res.cookies.set(SESSION_COOKIE, encodeSessionValue(existing), SESSION_COOKIE_OPTIONS);
+  const sandboxId = await getDemoSandboxId();
+  if (sandboxId) {
+    const sandbox = await backend.getTrip(sandboxId);
+    if (sandbox) return signInAndRedirect(request, backend, sandbox.id);
   }
-  return res;
+
+  const canonical = await backend.getTripByJoinCode("RAJ123");
+  if (!canonical) return NextResponse.redirect(new URL("/trips", request.url));
+
+  const clone = await backend.cloneTrip(canonical.id);
+  if (!clone) return NextResponse.redirect(new URL("/trips", request.url));
+
+  await setDemoSandboxId(clone.id);
+  return signInAndRedirect(request, backend, clone.id);
+}
+
+/** Sign this browser in as the trip's admin (falling back to its first member). */
+async function signInAndRedirect(
+  request: NextRequest,
+  backend: DataBackend,
+  tripId: string
+) {
+  const members = await backend.listMembers(tripId);
+  const admin = members.find((m) => m.role === "admin") ?? members[0];
+  if (admin) await setSessionMember(tripId, admin.id);
+  return NextResponse.redirect(new URL(`/trips/${tripId}`, request.url));
 }

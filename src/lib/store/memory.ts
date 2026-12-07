@@ -111,6 +111,106 @@ export class MemoryStore implements DataBackend {
     return updated;
   }
 
+  /**
+   * Deep-copy a trip into an independent sandbox. Every member, stop, leg and
+   * expense gets a fresh id (with all cross-references remapped), and the clone
+   * starts active with no settled payments. The source is never modified.
+   */
+  async cloneTrip(sourceId: string): Promise<Trip | null> {
+    const source = this.trips.get(sourceId);
+    if (!source) return null;
+
+    const [sourceMembers, sourceStops, sourceLegs, sourceExpenses] =
+      await Promise.all([
+        this.listMembers(sourceId),
+        this.listStops(sourceId),
+        this.listLegs(sourceId),
+        this.listExpenses(sourceId),
+      ]);
+
+    const tripId = newId();
+    const createdAt = now();
+    const clone: Trip = {
+      id: tripId,
+      name: `${source.name} (demo)`,
+      origin: source.origin,
+      destination: source.destination,
+      startDate: source.startDate,
+      endDate: source.endDate,
+      currency: source.currency,
+      joinCode: newJoinCode(new Set([...this.trips.values()].map((t) => t.joinCode))),
+      status: "active",
+      settledKeys: [],
+      createdAt,
+    };
+    this.trips.set(tripId, clone);
+
+    const memberIds = new Map<string, string>();
+    for (const member of sourceMembers) {
+      const id = newId();
+      memberIds.set(member.id, id);
+      this.members.set(id, {
+        ...member,
+        id,
+        tripId,
+        createdAt,
+      });
+    }
+
+    const stopIds = new Map<string, string>();
+    for (const stop of sourceStops) {
+      const id = newId();
+      stopIds.set(stop.id, id);
+      this.stops.set(id, {
+        ...stop,
+        id,
+        tripId,
+        createdAt,
+      });
+    }
+
+    for (const leg of sourceLegs) {
+      const fromStopId = stopIds.get(leg.fromStopId);
+      const toStopId = stopIds.get(leg.toStopId);
+      if (!fromStopId || !toStopId) continue;
+      const id = newId();
+      this.legs.set(id, {
+        ...leg,
+        id,
+        tripId,
+        fromStopId,
+        toStopId,
+        createdAt,
+      });
+    }
+
+    for (const expense of sourceExpenses) {
+      const paidByMemberId = memberIds.get(expense.paidByMemberId);
+      if (!paidByMemberId) continue;
+      const exactAmounts: Record<string, number> = {};
+      for (const [memberId, cents] of Object.entries(expense.exactAmounts)) {
+        const remapped = memberIds.get(memberId);
+        if (remapped) exactAmounts[remapped] = cents;
+      }
+      const id = newId();
+      this.expenses.set(id, {
+        ...expense,
+        id,
+        tripId,
+        paidByMemberId,
+        exactAmounts,
+        explicitIncludeIds: expense.explicitIncludeIds
+          .map((memberId) => memberIds.get(memberId))
+          .filter((memberId): memberId is string => Boolean(memberId)),
+        explicitExcludeIds: expense.explicitExcludeIds
+          .map((memberId) => memberIds.get(memberId))
+          .filter((memberId): memberId is string => Boolean(memberId)),
+      });
+    }
+
+    return clone;
+  }
+
   // -------------------------------------------------------------- members
 
   async listMembers(tripId: string): Promise<Member[]> {

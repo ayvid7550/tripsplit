@@ -223,6 +223,149 @@ export class SupabaseBackend implements DataBackend {
     return mapTrip(data);
   }
 
+  /**
+   * Copy a trip (members/stops/legs/expenses) into a brand-new trip with fresh
+   * UUIDs and a new join code. The clone is active with no settled payments.
+   * If any insert fails, the partially-created trip is deleted (cascade) so no
+   * orphaned sandbox is left behind. The source rows are never written to.
+   */
+  async cloneTrip(sourceId: string): Promise<Trip | null> {
+    const source = await this.getTrip(sourceId);
+    if (!source) return null;
+
+    const client = getClient();
+    const [members, stops, legs, expenses] = await Promise.all([
+      this.listMembers(sourceId),
+      this.listStops(sourceId),
+      this.listLegs(sourceId),
+      this.listExpenses(sourceId),
+    ]);
+    const joinCode = await this.uniqueJoinCode();
+    const tripId = randomUUID();
+
+    const memberIds = new Map<string, string>(
+      members.map((m) => [m.id, randomUUID()])
+    );
+    const stopIds = new Map<string, string>(
+      stops.map((s) => [s.id, randomUUID()])
+    );
+
+    let tripCreated = false;
+    try {
+      const { error: tripError } = await client.from("trips").insert({
+        id: tripId,
+        name: `${source.name} (demo)`,
+        origin: source.origin,
+        destination: source.destination,
+        start_date: source.startDate,
+        end_date: source.endDate,
+        currency: source.currency,
+        join_code: joinCode,
+        status: "active",
+        settled_keys: [],
+      });
+      if (tripError) throw tripError;
+      tripCreated = true;
+
+      if (members.length > 0) {
+        const { error } = await client.from("trip_members").insert(
+          members.map((m) => ({
+            id: memberIds.get(m.id)!,
+            trip_id: tripId,
+            name: m.name,
+            role: m.role,
+            joined_at: m.joinedAt,
+            left_at: m.leftAt,
+            upi_id: m.upiId ?? "",
+            email: m.email ?? "",
+          }))
+        );
+        if (error) throw error;
+      }
+
+      if (stops.length > 0) {
+        const { error } = await client.from("stops").insert(
+          stops.map((s) => ({
+            id: stopIds.get(s.id)!,
+            trip_id: tripId,
+            name: s.name,
+            order: s.order,
+            arrival_at: s.arrivalAt,
+            departure_at: s.departureAt,
+            stay_hours: s.stayHours,
+            notes: s.notes,
+          }))
+        );
+        if (error) throw error;
+      }
+
+      const legRows = legs
+        .map((l) => {
+          const fromStopId = stopIds.get(l.fromStopId);
+          const toStopId = stopIds.get(l.toStopId);
+          if (!fromStopId || !toStopId) return null;
+          return {
+            id: randomUUID(),
+            trip_id: tripId,
+            from_stop_id: fromStopId,
+            to_stop_id: toStopId,
+            mode: l.mode,
+            notes: l.notes,
+            distance_km: l.distanceKm,
+            duration_minutes: l.durationMinutes,
+          };
+        })
+        .filter((row): row is NonNullable<typeof row> => row !== null);
+      if (legRows.length > 0) {
+        const { error } = await client.from("legs").insert(legRows);
+        if (error) throw error;
+      }
+
+      const expenseRows = expenses
+        .map((e) => {
+          const paidByMemberId = memberIds.get(e.paidByMemberId);
+          if (!paidByMemberId) return null;
+          const exactAmounts: Record<string, number> = {};
+          for (const [memberId, cents] of Object.entries(e.exactAmounts)) {
+            const remapped = memberIds.get(memberId);
+            if (remapped) exactAmounts[remapped] = cents;
+          }
+          const remapIds = (ids: string[]) =>
+            ids
+              .map((memberId) => memberIds.get(memberId))
+              .filter((memberId): memberId is string => Boolean(memberId));
+          return {
+            id: randomUUID(),
+            trip_id: tripId,
+            title: e.title,
+            amount_cents: e.amountCents,
+            category: e.category,
+            date: e.date,
+            paid_by_member_id: paidByMemberId,
+            split_type: e.splitType,
+            exact_amounts: exactAmounts,
+            explicit_include_ids: remapIds(e.explicitIncludeIds),
+            explicit_exclude_ids: remapIds(e.explicitExcludeIds),
+            is_fixed_cost: e.isFixedCost,
+            created_at: e.createdAt,
+          };
+        })
+        .filter((row): row is NonNullable<typeof row> => row !== null);
+      if (expenseRows.length > 0) {
+        const { error } = await client.from("expenses").insert(expenseRows);
+        if (error) throw error;
+      }
+    } catch (error) {
+      if (tripCreated) {
+        // ON DELETE CASCADE removes members/stops/legs/expenses too.
+        await client.from("trips").delete().eq("id", tripId);
+      }
+      throw error;
+    }
+
+    return this.getTrip(tripId);
+  }
+
   async listMembers(tripId: string): Promise<Member[]> {
     const { data, error } = await getClient()
       .from("trip_members")

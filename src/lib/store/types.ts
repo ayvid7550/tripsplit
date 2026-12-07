@@ -104,6 +104,8 @@ export interface DataBackend {
   getTrip(id: string): Promise<Trip | null>;
   getTripByJoinCode(code: string): Promise<Trip | null>;
   createTrip(input: CreateTripInput): Promise<Trip>;
+  /** Deep-copy a trip (members/stops/legs/expenses) into a fresh sandbox trip. */
+  cloneTrip(sourceId: string): Promise<Trip | null>;
   updateTrip(id: string, patch: UpdateTripInput): Promise<Trip | null>;
 
   listMembers(tripId: string): Promise<Member[]>;
