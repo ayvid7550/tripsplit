@@ -40,6 +40,15 @@ describe("expenseSplits", () => {
       { memberId: "b", amountCents: 400 },
     ]);
   });
+
+  it("returns no shares when nobody is active on the expense date", () => {
+    // Everyone joined after the expense date and none are explicitly included.
+    const late = members
+      .slice(0, 3)
+      .map((m) => makeMember(m.id, { joinedAt: "2026-02-01T09:00:00.000Z" }));
+    const expense = makeExpense("e1", { amountCents: 300, date: "2026-01-02" });
+    expect(expenseSplits(expense, late)).toEqual([]);
+  });
 });
 
 describe("computeNetBalances", () => {

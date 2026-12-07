@@ -1,9 +1,10 @@
 // Pure, deterministic settlement logic. No DB/UI imports.
 //
 // Net balance per member = total paid - total consumed (their share of every
-// expense). Settlement minimizes the number of transactions using the greedy
-// "max creditor pays max debtor" algorithm, which is optimal for minimizing the
-// transaction count in debt simplification.
+// expense). Settlement reduces the number of transactions using a deterministic
+// greedy "max creditor vs max debtor" heuristic. Note: the exact minimum number
+// of transactions is NP-hard; this heuristic matches the optimum on typical
+// trips and always settles every balance with at most (n - 1) payments.
 
 import type {
   Expense,
@@ -32,6 +33,10 @@ export function expenseSplits(
     explicitIncludeIds: expense.explicitIncludeIds,
     explicitExcludeIds: expense.explicitExcludeIds,
   });
+  // Defensive: an expense whose auto+explicit participant set is empty (e.g. all
+  // members had left before its date) contributes no shares. Creation should
+  // reject this, but a stale record must not crash the page/settlement.
+  if (memberIds.length === 0) return [];
   return equalSplit(expense.amountCents, memberIds);
 }
 

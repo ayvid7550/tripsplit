@@ -5,6 +5,7 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Expense, Leg, Member, Stop, Trip } from "../types";
+import { reconcileLegMeta } from "../legs";
 import type {
   AddExpenseInput,
   AddMemberInput,
@@ -145,7 +146,7 @@ export class SupabaseBackend implements DataBackend {
   }
 
   async createTrip(input: CreateTripInput): Promise<Trip> {
-    const joinCode = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const joinCode = await this.uniqueJoinCode();
     const { data, error } = await getClient()
       .from("trips")
       .insert({
@@ -235,12 +236,28 @@ export class SupabaseBackend implements DataBackend {
   }
 
   async addStop(tripId: string, input: AddStopInput): Promise<Stop> {
+    // Keep the route order dense (0..n-1) and support inserting mid-route, then
+    // reconcile legs so the new consecutive pair gets a travel mode.
+    const stops = await this.listStops(tripId);
+    const position =
+      input.position === undefined || input.position < 0 || input.position > stops.length
+        ? stops.length
+        : Math.floor(input.position);
+
+    for (let i = stops.length - 1; i >= position; i--) {
+      const { error: shiftError } = await getClient()
+        .from("stops")
+        .update({ order: i + 1 })
+        .eq("id", stops[i].id);
+      if (shiftError) throw shiftError;
+    }
+
     const { data, error } = await getClient()
       .from("stops")
       .insert({
         trip_id: tripId,
         name: input.name,
-        order: input.position ?? 0,
+        order: position,
         arrival_at: input.arrivalAt ?? null,
         departure_at: input.departureAt ?? null,
         stay_hours: input.stayHours ?? null,
@@ -249,6 +266,7 @@ export class SupabaseBackend implements DataBackend {
       .select()
       .single();
     if (error) throw error;
+    await this.reconcileLegs(tripId);
     return mapStop(data);
   }
 
@@ -270,15 +288,49 @@ export class SupabaseBackend implements DataBackend {
   }
 
   async deleteStop(stopId: string): Promise<void> {
+    const { data: row, error: fetchError } = await getClient()
+      .from("stops")
+      .select("trip_id")
+      .eq("id", stopId)
+      .maybeSingle();
+    if (fetchError) throw fetchError;
+
     const { error } = await getClient().from("stops").delete().eq("id", stopId);
     if (error) throw error;
+
+    const tripId = row?.trip_id as string | undefined;
+    if (tripId) {
+      const remaining = await this.listStops(tripId);
+      for (let i = 0; i < remaining.length; i++) {
+        if (remaining[i].order !== i) {
+          const { error: renumberError } = await getClient()
+            .from("stops")
+            .update({ order: i })
+            .eq("id", remaining[i].id);
+          if (renumberError) throw renumberError;
+        }
+      }
+      await this.reconcileLegs(tripId);
+    }
   }
 
   async reorderStops(tripId: string, orderedStopIds: string[]): Promise<void> {
-    const updates = orderedStopIds.map((id, order) =>
-      getClient().from("stops").update({ order }).eq("id", id)
-    );
-    await Promise.all(updates);
+    const stops = await this.listStops(tripId);
+    if (orderedStopIds.length !== stops.length) {
+      throw new Error("Reorder must include every stop exactly once");
+    }
+    const idSet = new Set(stops.map((s) => s.id));
+    for (const id of orderedStopIds) {
+      if (!idSet.has(id)) throw new Error(`Unknown stop id: ${id}`);
+    }
+    for (let i = 0; i < orderedStopIds.length; i++) {
+      const { error } = await getClient()
+        .from("stops")
+        .update({ order: i })
+        .eq("id", orderedStopIds[i]);
+      if (error) throw error;
+    }
+    await this.reconcileLegs(tripId);
   }
 
   async listLegs(tripId: string): Promise<Leg[]> {
@@ -313,7 +365,8 @@ export class SupabaseBackend implements DataBackend {
       .from("expenses")
       .select("*")
       .eq("trip_id", tripId)
-      .order("date", { ascending: true });
+      .order("date", { ascending: true })
+      .order("created_at", { ascending: true });
     if (error) throw error;
     return (data ?? []).map(mapExpense);
   }
@@ -371,5 +424,67 @@ export class SupabaseBackend implements DataBackend {
   async deleteExpense(expenseId: string): Promise<void> {
     const { error } = await getClient().from("expenses").delete().eq("id", expenseId);
     if (error) throw error;
+  }
+
+  // ----------------------------------------------------------- helpers
+
+  /** Generate a join code that does not collide with an existing trip. */
+  private async uniqueJoinCode(): Promise<string> {
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    for (let attempt = 0; attempt < 10; attempt++) {
+      let code = "";
+      for (let i = 0; i < 6; i++) {
+        code += alphabet[Math.floor(Math.random() * alphabet.length)];
+      }
+      const { data, error } = await getClient()
+        .from("trips")
+        .select("id")
+        .eq("join_code", code)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return code;
+    }
+    throw new Error("Could not generate a unique join code");
+  }
+
+  /**
+   * Mirror the memory backend's leg reconciliation: after any route change,
+   * insert legs for new consecutive stop pairs (default mode) and delete stale
+   * ones, preserving surviving legs' mode/notes. Requires a real Supabase project
+   * to exercise (the app runs on the memory backend by default).
+   */
+  private async reconcileLegs(tripId: string): Promise<void> {
+    const stops = await this.listStops(tripId);
+    const { data: rows, error } = await getClient()
+      .from("legs")
+      .select("*")
+      .eq("trip_id", tripId);
+    if (error) throw error;
+
+    const existing = (rows ?? []).map(mapLeg);
+    const desired = reconcileLegMeta(stops, existing);
+    const desiredKeys = new Set(desired.map((d) => `${d.fromStopId}->${d.toStopId}`));
+    const existingKeys = new Set(existing.map((l) => `${l.fromStopId}->${l.toStopId}`));
+
+    for (const leg of existing) {
+      if (!desiredKeys.has(`${leg.fromStopId}->${leg.toStopId}`)) {
+        const { error: delError } = await getClient().from("legs").delete().eq("id", leg.id);
+        if (delError) throw delError;
+      }
+    }
+    for (const d of desired) {
+      if (!existingKeys.has(`${d.fromStopId}->${d.toStopId}`)) {
+        const { error: insError } = await getClient().from("legs").insert({
+          trip_id: tripId,
+          from_stop_id: d.fromStopId,
+          to_stop_id: d.toStopId,
+          mode: d.mode,
+          notes: d.notes,
+          distance_km: d.distanceKm,
+          duration_minutes: d.durationMinutes,
+        });
+        if (insError) throw insError;
+      }
+    }
   }
 }

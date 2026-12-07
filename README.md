@@ -19,7 +19,7 @@ in one app:
 - **Track** — log shared expenses in a few taps, with equal or exact splits.
 - **Settle** — end-of-trip analysis (total cost, per-person spend, category and
   day-wise charts, paid-vs-consumed) plus a debt-simplified settlement plan that
-  minimizes the number of payments.
+  reduces the number of payments.
 
 ## Features
 
@@ -41,8 +41,8 @@ in one app:
 - **Exact rounding** — split amounts always sum exactly to the expense total.
 - **Live balances** — each person's running net balance at any point.
 - **End-of-trip analysis & settlement** — total cost, per-person spend,
-  category-wise breakdown, day-wise trend, paid-vs-consumed, and a minimized
-  transaction plan.
+  category-wise breakdown, day-wise trend, paid-vs-consumed, and a debt-simplified
+  transaction plan (minimal on typical trips).
 
 ### Extra features
 
@@ -147,8 +147,10 @@ Settlement is deterministic integer-cents code in `src/lib/settlement.ts`:
    A positive net means the member is owed money; negative means they owe.
 3. **Minimize transactions** — a greedy algorithm repeatedly settles the largest
    creditor against the largest debtor (`amount = min(credit, debt)`), which
-   minimizes the number of payments (debt simplification). Circular debts
-   (A→B→C→A) naturally collapse.
+   reduces the number of payments (debt simplification). Circular debts
+   (A→B→C→A) naturally collapse. The exact minimum transaction count is NP-hard;
+   this heuristic matches it on typical trips and always uses at most `n − 1`
+   payments (where `n` is the number of non-zero balances).
 
 Equal-split rounding: `base = floor(total / n)`, `remainder = total − base·n`;
 the first `remainder` people get `base + 1`, the rest get `base`, so shares

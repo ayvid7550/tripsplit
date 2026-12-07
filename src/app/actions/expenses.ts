@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getBackend } from "@/lib/store";
 import { toCents } from "@/lib/money";
+import { resolveIncludedMemberIds } from "@/lib/lateJoiners";
 import type { ExpenseCategory, SplitType } from "@/lib/types";
 
 function text(formData: FormData, key: string): string {
@@ -116,6 +117,25 @@ export async function addExpenseAction(formData: FormData): Promise<void> {
   } else {
     const explicitIncludeIds = splitCsv(formData, "explicitIncludeIds");
     const explicitExcludeIds = splitCsv(formData, "explicitExcludeIds");
+
+    // Reject an equal split with no participants (e.g. everyone excluded, or all
+    // members inactive on the expense date) so it can never create a shareless
+    // expense that breaks balances at read time.
+    const members = await backend.listMembers(tripId);
+    const included = resolveIncludedMemberIds({
+      members,
+      date,
+      explicitIncludeIds,
+      explicitExcludeIds,
+    });
+    if (included.length === 0) {
+      redirect(
+        `${expensesRoute(tripId)}?error=${encodeURIComponent(
+          "Select at least one person to split this expense with."
+        )}`
+      );
+      return;
+    }
 
     await backend.addExpense(tripId, {
       title,
