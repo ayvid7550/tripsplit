@@ -36,7 +36,10 @@ in one app:
 
 - **Trip & group management** — create a trip (name, origin, destination, dates,
   base currency), join via code, record join date/time, mark members as left,
-  and manage roles (Trip Admin vs Member).
+  and manage roles (Trip Admin vs Member). No accounts: a signed per-browser
+  session cookie scopes the trips list to the trips that browser created or
+  joined, so test/private trips do not leak to other devices. Share a trip with
+  its join code or link to open it elsewhere.
 - **Multi-stop route planning** — add, remove, edit, and reorder stops, and pick
   a travel mode for every leg (car/cab, bus, train, flight, bike/two-wheeler,
   walking). Each stop can carry arrival/departure times, stay duration, and

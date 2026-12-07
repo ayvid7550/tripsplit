@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { listTrips } from "@/lib/data";
-import { visibleTrips } from "@/lib/demoTrips";
+import { getSessionMap } from "@/lib/session";
+import { tripsForSession } from "@/lib/tripVisibility";
 import { formatDate } from "@/lib/labels";
 import PageSkeleton from "@/components/PageSkeleton";
 import Badge from "@/components/ui/Badge";
@@ -43,11 +44,12 @@ export default function TripsPage() {
 }
 
 async function TripList() {
-  // Demo sandbox clones (one per browser that opened `/demo`) are private and
-  // stay out of the shared list; they remain reachable by direct URL.
-  const trips = visibleTrips(await listTrips());
+  // No accounts: the signed session cookie is the identity, so only show trips
+  // this browser created or joined. Demo sandbox clones stay hidden.
+  const [trips, session] = await Promise.all([listTrips(), getSessionMap()]);
+  const mine = tripsForSession(trips, session);
 
-  if (trips.length === 0) {
+  if (mine.length === 0) {
     return (
       <Card variant="dashed" className="mt-8 px-6 py-14 text-center">
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-cobalt-tint text-cobalt">
@@ -58,21 +60,27 @@ async function TripList() {
         </h2>
         <p className="mx-auto mt-1 max-w-sm text-sm text-muted">
           Create your first trip, share the join code with friends, and start
-          logging the adventure.
+          logging the adventure. Already invited? Join with the code on the home
+          page.
         </p>
-        <Link
-          href="/trips/new"
-          className={buttonClasses({ className: "mt-5" })}
-        >
-          Create a trip
-        </Link>
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <Link href="/trips/new" className={buttonClasses()}>
+            Create a trip
+          </Link>
+          <Link
+            href="/demo"
+            className={buttonClasses({ variant: "secondary" })}
+          >
+            Explore the demo
+          </Link>
+        </div>
       </Card>
     );
   }
 
   return (
     <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {trips.map((trip) => (
+      {mine.map((trip) => (
         <Link
           key={trip.id}
           href={`/trips/${trip.id}`}
