@@ -49,6 +49,69 @@ describe("expenseSplits", () => {
     const expense = makeExpense("e1", { amountCents: 300, date: "2026-01-02" });
     expect(expenseSplits(expense, late)).toEqual([]);
   });
+
+  it("excludes a member added after the expense was recorded (same day)", () => {
+    const sameDay = [
+      makeMember("aman", { joinedAt: "2026-01-02T08:00:00.000Z" }),
+      makeMember("neha", { joinedAt: "2026-01-02T15:00:00.000Z" }),
+    ];
+    const expense = makeExpense("e1", {
+      amountCents: 200,
+      date: "2026-01-02",
+      createdAt: "2026-01-02T10:00:00.000Z",
+    });
+    expect(expenseSplits(expense, sameDay)).toEqual([
+      { memberId: "aman", amountCents: 200 },
+    ]);
+  });
+
+  it("includes a member who joined before the expense was recorded", () => {
+    const sameDay = [
+      makeMember("aman", { joinedAt: "2026-01-02T08:00:00.000Z" }),
+      makeMember("neha", { joinedAt: "2026-01-02T11:00:00.000Z" }),
+    ];
+    const expense = makeExpense("e1", {
+      amountCents: 200,
+      date: "2026-01-02",
+      createdAt: "2026-01-02T12:00:00.000Z",
+    });
+    expect(expenseSplits(expense, sameDay)).toEqual([
+      { memberId: "aman", amountCents: 100 },
+      { memberId: "neha", amountCents: 100 },
+    ]);
+  });
+
+  it("explicit include still overrides the recorded-after rule", () => {
+    const sameDay = [
+      makeMember("aman", { joinedAt: "2026-01-02T08:00:00.000Z" }),
+      makeMember("neha", { joinedAt: "2026-01-02T15:00:00.000Z" }),
+    ];
+    const expense = makeExpense("e1", {
+      amountCents: 200,
+      date: "2026-01-02",
+      createdAt: "2026-01-02T10:00:00.000Z",
+      explicitIncludeIds: ["neha"],
+    });
+    expect(expenseSplits(expense, sameDay)).toEqual([
+      { memberId: "aman", amountCents: 100 },
+      { memberId: "neha", amountCents: 100 },
+    ]);
+  });
+
+  it("excludes a backdated expense dated before the member joined", () => {
+    const backdatedMembers = [
+      makeMember("aman", { joinedAt: "2026-01-01T08:00:00.000Z" }),
+      makeMember("neha", { joinedAt: "2026-01-04T10:00:00.000Z" }),
+    ];
+    const expense = makeExpense("e1", {
+      amountCents: 200,
+      date: "2026-01-02",
+      createdAt: "2026-01-06T10:00:00.000Z",
+    });
+    expect(expenseSplits(expense, backdatedMembers)).toEqual([
+      { memberId: "aman", amountCents: 200 },
+    ]);
+  });
 });
 
 describe("computeNetBalances", () => {

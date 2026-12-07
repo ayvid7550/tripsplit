@@ -73,7 +73,13 @@ describe("buildDailySeries", () => {
     ];
     const expenses = [
       makeExpense("e1", { amountCents: 200, date: "2026-01-01", paidByMemberId: "a" }),
-      makeExpense("e2", { amountCents: 200, date: "2026-01-03", paidByMemberId: "a" }),
+      makeExpense("e2", {
+        amountCents: 200,
+        date: "2026-01-03",
+        paidByMemberId: "a",
+        // Recorded on Day 3, after the late member joined that morning.
+        createdAt: "2026-01-03T10:30:00.000Z",
+      }),
     ];
     const series = buildDailySeries(withLate, expenses);
 

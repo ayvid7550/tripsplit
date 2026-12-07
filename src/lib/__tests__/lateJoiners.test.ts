@@ -110,4 +110,58 @@ describe("resolveIncludedMemberIds", () => {
     });
     expect(result).not.toContain("neha");
   });
+
+  it("excludes a member added after the expense was recorded (same day)", () => {
+    const sameDay = [
+      makeMember("aman", { joinedAt: "2026-01-02T08:00:00.000Z" }),
+      makeMember("neha", { joinedAt: "2026-01-02T15:00:00.000Z" }),
+    ];
+    const result = resolveIncludedMemberIds({
+      members: sameDay,
+      date: "2026-01-02",
+      expenseCreatedAt: "2026-01-02T10:00:00.000Z",
+    });
+    expect(result).toEqual(["aman"]);
+  });
+
+  it("includes a member who joined before the expense was recorded (same day)", () => {
+    const sameDay = [
+      makeMember("aman", { joinedAt: "2026-01-02T08:00:00.000Z" }),
+      makeMember("neha", { joinedAt: "2026-01-02T11:00:00.000Z" }),
+    ];
+    const result = resolveIncludedMemberIds({
+      members: sameDay,
+      date: "2026-01-02",
+      expenseCreatedAt: "2026-01-02T12:00:00.000Z",
+    });
+    expect(result).toEqual(["aman", "neha"]);
+  });
+
+  it("explicit include overrides the recorded-after rule", () => {
+    const sameDay = [
+      makeMember("aman", { joinedAt: "2026-01-02T08:00:00.000Z" }),
+      makeMember("neha", { joinedAt: "2026-01-02T15:00:00.000Z" }),
+    ];
+    const result = resolveIncludedMemberIds({
+      members: sameDay,
+      date: "2026-01-02",
+      expenseCreatedAt: "2026-01-02T10:00:00.000Z",
+      explicitIncludeIds: ["neha"],
+    });
+    expect(result).toEqual(["aman", "neha"]);
+  });
+
+  it("still excludes a backdated expense dated before the member's join", () => {
+    const backdated = [
+      makeMember("aman", { joinedAt: "2026-01-01T08:00:00.000Z" }),
+      makeMember("neha", { joinedAt: "2026-01-04T10:00:00.000Z" }),
+    ];
+    const result = resolveIncludedMemberIds({
+      members: backdated,
+      date: "2026-01-02",
+      // Recorded long after Neha joined, but the expense date predates her join.
+      expenseCreatedAt: "2026-01-06T10:00:00.000Z",
+    });
+    expect(result).toEqual(["aman"]);
+  });
 });

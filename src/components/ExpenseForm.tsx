@@ -55,10 +55,15 @@ export default function ExpenseForm({
     initialExactInputs(expense)
   );
   const [error, setError] = useState<string | null>(null);
+  // A new expense is "recorded" now; an edit keeps its original creation time so
+  // members added after it stay excluded unless explicitly included.
+  const [expenseCreatedAt] = useState(
+    () => expense?.createdAt ?? new Date().toISOString()
+  );
 
   const autoIds = useMemo(
-    () => resolveIncludedMemberIds({ members, date }),
-    [members, date]
+    () => resolveIncludedMemberIds({ members, date, expenseCreatedAt }),
+    [members, date, expenseCreatedAt]
   );
 
   const includeIds = members

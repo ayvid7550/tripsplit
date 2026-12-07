@@ -30,6 +30,7 @@ export function expenseSplits(
   const memberIds = resolveIncludedMemberIds({
     members,
     date: expense.date,
+    expenseCreatedAt: expense.createdAt,
     explicitIncludeIds: expense.explicitIncludeIds,
     explicitExcludeIds: expense.explicitExcludeIds,
   });

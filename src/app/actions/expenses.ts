@@ -49,7 +49,8 @@ interface ExpenseFields {
  */
 async function parseExpenseFields(
   formData: FormData,
-  tripId: string
+  tripId: string,
+  expenseCreatedAt: string
 ): Promise<ExpenseFields> {
   const title = text(formData, "title");
   const amountRaw = text(formData, "amount");
@@ -125,6 +126,7 @@ async function parseExpenseFields(
   const included = resolveIncludedMemberIds({
     members,
     date,
+    expenseCreatedAt,
     explicitIncludeIds,
     explicitExcludeIds,
   });
@@ -148,7 +150,11 @@ async function parseExpenseFields(
 
 export async function addExpenseAction(formData: FormData): Promise<void> {
   const tripId = text(formData, "tripId");
-  const fields = await parseExpenseFields(formData, tripId);
+  const fields = await parseExpenseFields(
+    formData,
+    tripId,
+    new Date().toISOString()
+  );
 
   await getBackend().addExpense(tripId, fields);
 
@@ -164,7 +170,6 @@ export async function updateExpenseAction(formData: FormData): Promise<void> {
     fail(tripId, "Missing expense to update.");
   }
 
-  const fields = await parseExpenseFields(formData, tripId);
   const backend = getBackend();
   const existing = (await backend.listExpenses(tripId)).find(
     (e) => e.id === expenseId
@@ -172,6 +177,10 @@ export async function updateExpenseAction(formData: FormData): Promise<void> {
   if (!existing) {
     fail(tripId, "Expense not found.");
   }
+
+  // Keep the original recorded time so a member added after this expense stays
+  // excluded from it (unless explicitly included), even while editing.
+  const fields = await parseExpenseFields(formData, tripId, existing.createdAt);
 
   await backend.updateExpense(expenseId, fields);
 
