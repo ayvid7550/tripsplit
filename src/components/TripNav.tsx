@@ -5,6 +5,7 @@ const TABS = [
   { key: "route", label: "Route", href: (id: string) => `/trips/${id}/route` },
   { key: "expenses", label: "Expenses", href: (id: string) => `/trips/${id}/expenses` },
   { key: "analysis", label: "Analysis", href: (id: string) => `/trips/${id}/analysis` },
+  { key: "activity", label: "Activity", href: (id: string) => `/trips/${id}/activity` },
 ] as const;
 
 export type TripTab = (typeof TABS)[number]["key"];
