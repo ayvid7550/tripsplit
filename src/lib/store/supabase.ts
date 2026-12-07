@@ -7,6 +7,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 import type { Expense, Leg, Member, Stop, Trip } from "../types";
 import { reconcileLegMeta } from "../legs";
+import { DEMO_CLONE_SUFFIX } from "../demoTrips";
 import type {
   AddExpenseInput,
   AddMemberInput,
@@ -254,7 +255,7 @@ export class SupabaseBackend implements DataBackend {
     try {
       const { error: tripError } = await client.from("trips").insert({
         id: tripId,
-        name: `${source.name} (demo)`,
+        name: `${source.name}${DEMO_CLONE_SUFFIX}`,
         origin: source.origin,
         destination: source.destination,
         start_date: source.startDate,

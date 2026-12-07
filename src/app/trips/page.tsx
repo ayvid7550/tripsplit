@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { listTrips } from "@/lib/data";
+import { visibleTrips } from "@/lib/demoTrips";
 import { formatDate } from "@/lib/labels";
 import PageSkeleton from "@/components/PageSkeleton";
 import Badge from "@/components/ui/Badge";
@@ -42,7 +43,9 @@ export default function TripsPage() {
 }
 
 async function TripList() {
-  const trips = await listTrips();
+  // Demo sandbox clones (one per browser that opened `/demo`) are private and
+  // stay out of the shared list; they remain reachable by direct URL.
+  const trips = visibleTrips(await listTrips());
 
   if (trips.length === 0) {
     return (

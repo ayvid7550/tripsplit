@@ -10,6 +10,7 @@ import type {
   Trip,
 } from "../types";
 import { reconcileLegMeta } from "../legs";
+import { DEMO_CLONE_SUFFIX } from "../demoTrips";
 import type {
   AddExpenseInput,
   AddMemberInput,
@@ -132,7 +133,7 @@ export class MemoryStore implements DataBackend {
     const createdAt = now();
     const clone: Trip = {
       id: tripId,
-      name: `${source.name} (demo)`,
+      name: `${source.name}${DEMO_CLONE_SUFFIX}`,
       origin: source.origin,
       destination: source.destination,
       startDate: source.startDate,
