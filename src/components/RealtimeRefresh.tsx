@@ -1,15 +1,13 @@
 "use client";
 
 // Subscribes to Supabase Realtime for this trip and refreshes the server
-// components on any change. Falls back to a no-op when the public Supabase env
-// vars are absent (the default in-memory backend), so it never crashes there.
-//
-// `@supabase/supabase-js` is imported lazily so it stays out of the initial
-// client bundle; it only loads once a trip page mounts a subscription.
+// components on changes made by *other* clients. The Supabase client is imported
+// lazily so it stays out of the initial bundle. Falls back to a no-op without
+// the public env vars (in-memory backend).
 //
 // Realtime must be enabled for these tables in the Supabase dashboard and
 // `supabase/migrations/0004_realtime.sql` must be applied; otherwise the
-// subscription simply never fires and pages fall back to refresh-based sync.
+// subscription simply never fires.
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -21,7 +19,6 @@ const TRIP_TABLES = ["trip_members", "stops", "legs", "expenses"] as const;
 
 type SupabaseClient = import("@supabase/supabase-js").SupabaseClient;
 
-// One client per browser tab, created lazily.
 let clientPromise: Promise<SupabaseClient> | null = null;
 
 function getClient(): Promise<SupabaseClient> {
@@ -45,11 +42,20 @@ export default function RealtimeRefresh({ tripId }: { tripId: string }) {
     let cleanup: (() => void) | undefined;
     let timer: ReturnType<typeof setTimeout> | null = null;
 
+    // If this tab just submitted a form, the server action already re-rendered
+    // the page — skip the redundant realtime refresh that trails it.
+    let lastLocalSubmitAt = 0;
+    const onSubmit = () => {
+      lastLocalSubmitAt = Date.now();
+    };
+    document.addEventListener("submit", onSubmit, true);
+
     (async () => {
       const supabase = await getClient();
       if (cancelled) return;
 
       const refresh = () => {
+        if (Date.now() - lastLocalSubmitAt < 1500) return;
         if (timer) clearTimeout(timer);
         timer = setTimeout(() => router.refresh(), 300);
       };
@@ -77,6 +83,7 @@ export default function RealtimeRefresh({ tripId }: { tripId: string }) {
 
     return () => {
       cancelled = true;
+      document.removeEventListener("submit", onSubmit, true);
       cleanup?.();
     };
   }, [router, tripId]);

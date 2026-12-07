@@ -9,6 +9,7 @@ import {
   addExpenseAction,
   updateExpenseAction,
 } from "@/app/actions/expenses";
+import SubmitButton from "@/components/SubmitButton";
 
 type Override = "include" | "exclude";
 
@@ -347,12 +348,12 @@ export default function ExpenseForm({
         </p>
       ) : null}
 
-      <button
-        type="submit"
-        className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 font-semibold text-white hover:bg-indigo-700"
+      <SubmitButton
+        pendingLabel={expense ? "Saving…" : "Adding…"}
+        className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
       >
         {expense ? "Save changes" : "Add expense"}
-      </button>
+      </SubmitButton>
     </form>
   );
 }

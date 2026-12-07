@@ -12,6 +12,7 @@ import TripNav from "@/components/TripNav";
 import PageSkeleton from "@/components/PageSkeleton";
 import ConfirmSubmit from "@/components/ConfirmSubmit";
 import RealtimeRefresh from "@/components/RealtimeRefresh";
+import SubmitButton from "@/components/SubmitButton";
 import {
   addMemberAction,
   closeTripAction,
@@ -400,12 +401,12 @@ function MembersSection({
                 <option value="member">Member</option>
                 <option value="admin">Admin</option>
               </select>
-              <button
-                type="submit"
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              <SubmitButton
+                pendingLabel="Adding…"
+                className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
               >
                 Add member
-              </button>
+              </SubmitButton>
             </form>
           </div>
         ) : (

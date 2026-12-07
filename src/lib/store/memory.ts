@@ -91,6 +91,15 @@ export class MemoryStore implements DataBackend {
 
     // The creator becomes the trip admin.
     await this.addMember(id, { name: input.adminName, role: "admin", joinedAt: createdAt });
+
+    // Seed the route with the origin and destination so users don't re-enter
+    // them on the route page — they just add intermediate stops.
+    const originName = input.origin.trim();
+    const destName = input.destination.trim();
+    if (originName) await this.addStop(id, { name: originName });
+    if (destName && destName.toLowerCase() !== originName.toLowerCase()) {
+      await this.addStop(id, { name: destName });
+    }
     return trip;
   }
 

@@ -48,7 +48,6 @@ export async function addStopAction(formData: FormData): Promise<void> {
   });
 
   revalidatePath(route(tripId));
-  redirect(route(tripId));
 }
 
 export async function updateStopAction(formData: FormData): Promise<void> {
@@ -79,7 +78,6 @@ export async function deleteStopAction(formData: FormData): Promise<void> {
   const stopId = text(formData, "stopId");
   await getBackend().deleteStop(stopId);
   revalidatePath(route(tripId));
-  redirect(route(tripId));
 }
 
 export async function moveStopAction(formData: FormData): Promise<void> {
@@ -106,7 +104,6 @@ export async function moveStopAction(formData: FormData): Promise<void> {
   await backend.reorderStops(tripId, ordered);
 
   revalidatePath(route(tripId));
-  redirect(route(tripId));
 }
 
 export async function setLegAction(formData: FormData): Promise<void> {
@@ -117,5 +114,4 @@ export async function setLegAction(formData: FormData): Promise<void> {
 
   await getBackend().updateLeg(legId, { mode, notes });
   revalidatePath(route(tripId));
-  redirect(route(tripId));
 }

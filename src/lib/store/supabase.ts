@@ -4,6 +4,7 @@
 // by default. See supabase/migrations/0001_init.sql for the schema + RLS.
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
 import type { Expense, Leg, Member, Stop, Trip } from "../types";
 import { reconcileLegMeta } from "../legs";
 import type {
@@ -169,6 +170,36 @@ export class SupabaseBackend implements DataBackend {
       .single();
     if (error) throw error;
     await this.addMember(data.id, { name: input.adminName, role: "admin" });
+
+    // Seed the route with the origin and destination as the first/last stops
+    // (plus their leg) so users don't re-enter them on the route page.
+    const originName = input.origin.trim();
+    const destName = input.destination.trim();
+    const stopRows: { id: string; trip_id: string; name: string; order: number }[] = [];
+    if (originName) {
+      stopRows.push({ id: randomUUID(), trip_id: data.id, name: originName, order: 0 });
+    }
+    if (destName && destName.toLowerCase() !== originName.toLowerCase()) {
+      stopRows.push({
+        id: randomUUID(),
+        trip_id: data.id,
+        name: destName,
+        order: stopRows.length,
+      });
+    }
+    if (stopRows.length > 0) {
+      const { error: stopError } = await getClient().from("stops").insert(stopRows);
+      if (stopError) throw stopError;
+      if (stopRows.length === 2) {
+        const { error: legError } = await getClient().from("legs").insert({
+          trip_id: data.id,
+          from_stop_id: stopRows[0].id,
+          to_stop_id: stopRows[1].id,
+          mode: "car",
+        });
+        if (legError) throw legError;
+      }
+    }
     return mapTrip(data);
   }
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { joinTripAction } from "@/app/actions/trips";
+import SubmitButton from "@/components/SubmitButton";
 
 const FEATURES = [
   {
@@ -125,12 +126,12 @@ async function JoinSection({
               {error}
             </p>
           ) : null}
-          <button
-            type="submit"
-            className="w-full rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700"
+          <SubmitButton
+            pendingLabel="Joining…"
+            className="w-full rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
           >
             Join trip
-          </button>
+          </SubmitButton>
         </form>
       </div>
     </section>

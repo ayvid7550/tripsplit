@@ -24,6 +24,10 @@ describe("MemoryStore CRUD", () => {
     const members = await store.listMembers(trip.id);
     expect(members).toHaveLength(1);
     expect(members[0]).toMatchObject({ name: "Dev", role: "admin" });
+
+    // Origin and destination are seeded as the first/last route stops.
+    const stops = await store.listStops(trip.id);
+    expect(stops.map((s) => s.name)).toEqual(["Mumbai", "Goa"]);
   });
 
   it("supports full stop lifecycle and leg reconciliation", async () => {
@@ -37,8 +41,10 @@ describe("MemoryStore CRUD", () => {
       adminName: "Admin",
     });
 
-    const a = await store.addStop(trip.id, { name: "A" });
-    const c = await store.addStop(trip.id, { name: "C" });
+    // createTrip seeds the origin and destination as the first/last stops.
+    const seeded = await store.listStops(trip.id);
+    expect(seeded.map((s) => s.name)).toEqual(["A", "C"]);
+    const [a, c] = seeded;
     const legs = await store.listLegs(trip.id);
     expect(legs).toHaveLength(1);
     expect(legs[0]).toMatchObject({ fromStopId: a.id, toStopId: c.id, mode: "car" });
@@ -47,8 +53,11 @@ describe("MemoryStore CRUD", () => {
     const b = await store.addStop(trip.id, { name: "B", position: 1 });
     const legs2 = await store.listLegs(trip.id);
     expect(legs2).toHaveLength(2);
-    const stops = await store.listStops(trip.id);
-    expect(stops.map((s) => s.name)).toEqual(["A", "B", "C"]);
+    expect((await store.listStops(trip.id)).map((s) => s.name)).toEqual([
+      "A",
+      "B",
+      "C",
+    ]);
 
     // Update a leg mode.
     await store.updateLeg(legs2[0].id, { mode: "train" });

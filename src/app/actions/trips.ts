@@ -100,7 +100,6 @@ export async function addMemberAction(formData: FormData): Promise<void> {
 
   await getBackend().addMember(tripId, { name, role });
   revalidatePath(`/trips/${tripId}`);
-  redirect(`/trips/${tripId}`);
 }
 
 export async function markLeftAction(formData: FormData): Promise<void> {
@@ -116,7 +115,6 @@ export async function markLeftAction(formData: FormData): Promise<void> {
     leftAt: left ? new Date().toISOString() : null,
   });
   revalidatePath(`/trips/${tripId}`);
-  redirect(`/trips/${tripId}`);
 }
 
 export async function setRoleAction(formData: FormData): Promise<void> {
@@ -130,7 +128,6 @@ export async function setRoleAction(formData: FormData): Promise<void> {
 
   await getBackend().updateMember(memberId, { role });
   revalidatePath(`/trips/${tripId}`);
-  redirect(`/trips/${tripId}`);
 }
 
 export async function setMemberUpiAction(formData: FormData): Promise<void> {
@@ -172,7 +169,6 @@ export async function setMemberUpiAction(formData: FormData): Promise<void> {
 
   revalidatePath(route);
   revalidatePath(`${route}/analysis`);
-  redirect(route);
 }
 
 export async function setMemberEmailAction(formData: FormData): Promise<void> {
@@ -210,7 +206,6 @@ export async function setMemberEmailAction(formData: FormData): Promise<void> {
   }
 
   revalidatePath(route);
-  redirect(route);
 }
 
 export async function toggleSettlementPaidAction(
@@ -254,7 +249,6 @@ export async function toggleSettlementPaidAction(
 
   revalidatePath(route);
   revalidatePath(`/trips/${tripId}`);
-  redirect(route);
 }
 
 export async function closeTripAction(formData: FormData): Promise<void> {
@@ -269,5 +263,4 @@ export async function closeTripAction(formData: FormData): Promise<void> {
     status: status as "active" | "closed",
   });
   revalidatePath(`/trips/${tripId}`);
-  redirect(`/trips/${tripId}`);
 }

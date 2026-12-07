@@ -9,6 +9,7 @@ import ConfirmSubmit from "@/components/ConfirmSubmit";
 import RealtimeRefresh from "@/components/RealtimeRefresh";
 import RouteMapClient from "@/components/RouteMapClient";
 import StopSuggestions from "@/components/StopSuggestions";
+import SubmitButton from "@/components/SubmitButton";
 import {
   addStopAction,
   deleteStopAction,
@@ -173,12 +174,12 @@ function StopRow({
             />
           </div>
           <div className="mt-3 flex gap-2">
-            <button
-              type="submit"
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+            <SubmitButton
+              pendingLabel="Saving…"
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
             >
               Save stop
-            </button>
+            </SubmitButton>
             <a
               href={`/trips/${tripId}/route`}
               className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
@@ -330,12 +331,12 @@ function LegRow({
             />
           </div>
         </div>
-        <button
-          type="submit"
-          className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600"
+        <SubmitButton
+          pendingLabel="Saving…"
+          className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-900 disabled:opacity-60 dark:bg-slate-700 dark:hover:bg-slate-600"
         >
           Save leg
-        </button>
+        </SubmitButton>
       </form>
     </div>
   );
@@ -369,12 +370,12 @@ function AddStopForm({ tripId, stops }: { tripId: string; stops: Stop[] }) {
           <LabeledInput label="Stay (hours)" name="stayHours" type="number" />
           <LabeledInput label="Notes" name="notes" placeholder="Optional" />
         </div>
-        <button
-          type="submit"
-          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+        <SubmitButton
+          pendingLabel="Adding…"
+          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
         >
           Add stop
-        </button>
+        </SubmitButton>
       </form>
     </div>
   );

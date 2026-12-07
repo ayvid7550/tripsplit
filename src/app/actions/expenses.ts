@@ -154,7 +154,6 @@ export async function addExpenseAction(formData: FormData): Promise<void> {
 
   revalidatePath(expensesRoute(tripId));
   revalidatePath(`/trips/${tripId}`);
-  redirect(expensesRoute(tripId));
 }
 
 export async function updateExpenseAction(formData: FormData): Promise<void> {
@@ -188,5 +187,4 @@ export async function deleteExpenseAction(formData: FormData): Promise<void> {
   await getBackend().deleteExpense(expenseId);
   revalidatePath(expensesRoute(tripId));
   revalidatePath(`/trips/${tripId}`);
-  redirect(expensesRoute(tripId));
 }

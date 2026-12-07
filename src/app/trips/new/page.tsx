@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { createTripAction } from "@/app/actions/trips";
+import SubmitButton from "@/components/SubmitButton";
 
 export const metadata = { title: "New trip" };
 
@@ -76,12 +77,12 @@ async function NewTripForm({
         </p>
       ) : null}
 
-      <button
-        type="submit"
-        className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 font-semibold text-white hover:bg-indigo-700"
+      <SubmitButton
+        pendingLabel="Creating…"
+        className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
       >
         Create trip
-      </button>
+      </SubmitButton>
     </form>
   );
 }
