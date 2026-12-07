@@ -71,6 +71,28 @@ describe("MemoryStore CRUD", () => {
     expect(await store.listLegs(trip.id)).toHaveLength(1);
   });
 
+  it("defaults and updates UPI IDs and settled settlement keys", async () => {
+    const trip = await store.createTrip({
+      name: "Trip",
+      origin: "A",
+      destination: "B",
+      startDate: "2026-02-01",
+      endDate: "2026-02-02",
+      currency: "INR",
+      adminName: "Admin",
+    });
+    expect(trip.settledKeys).toEqual([]);
+
+    const member = (await store.listMembers(trip.id))[0];
+    expect(member.upiId).toBe("");
+
+    await store.updateMember(member.id, { upiId: "admin@upi" });
+    expect((await store.listMembers(trip.id))[0].upiId).toBe("admin@upi");
+
+    await store.updateTrip(trip.id, { settledKeys: ["a|b|100"] });
+    expect((await store.getTrip(trip.id))?.settledKeys).toEqual(["a|b|100"]);
+  });
+
   it("adds and deletes expenses", async () => {
     const trip = await store.createTrip({
       name: "Trip",

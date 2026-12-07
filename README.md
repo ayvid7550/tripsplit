@@ -49,6 +49,20 @@ in one app:
 
 - **Deterministic integer-cents money** — all amounts are integer cents
   end-to-end; no floating-point money math anywhere.
+- **UPI settlement links** — each member can save a UPI ID (e.g. `name@bank`).
+  On an INR trip, every settlement row with a known creditor UPI ID gets a
+  "Pay via UPI" deep link (`upi://pay`) that opens the phone's UPI app with the
+  payee, amount, and note prefilled. Amounts come from the same integer-cents
+  money helper, never floats.
+- **Settlement progress tracking** — mark each planned payment as paid
+  ("Paid ✓") and see a "x of y payments settled" progress bar. This is tracking
+  only; balances and the debt-simplified plan stay derived from the expenses.
+- **Expense editing** — edit any logged expense (title, amount, category, date,
+  payer, split type, participants, fixed flag) from the expenses list. The add
+  form is reused in edit mode, so late-joiner and exact-split validation still
+  apply.
+- **Delete confirmations** — destructive actions (delete expense, delete stop,
+  close/reopen trip) ask for confirmation before submitting.
 - **Fixed / inherent costs** — mark costs known up front (hotel booking, cab,
   tickets) so they can be entered before the trip.
 - **Route leg auto-reconciliation** — inserting or deleting a stop keeps the
@@ -127,9 +141,10 @@ Secrets are never committed. `.env.example` is committed; `.env.local` and real
 values are gitignored.
 
 > **Note:** this environment has no Supabase credentials, so the app ships with
-> the in-memory backend active. The Supabase backend and SQL migration
-> (`supabase/migrations/0001_init.sql`) are complete and dormant — they activate
-> once real keys are added.
+> the in-memory backend active. The Supabase backend and SQL migrations
+> (`supabase/migrations/`) are complete and dormant — they activate once real
+> keys are added. Apply the migrations in order; `0003_extras.sql` adds the UPI
+> and settlement-progress columns used by the features above.
 
 ## How the late-joiner / early-leaver logic works
 
@@ -180,6 +195,8 @@ src/lib/splits.ts           # equal + exact split computation
 src/lib/lateJoiners.ts      # membership-at-date + auto include/exclude
 src/lib/settlement.ts       # net balances + minimized transactions
 src/lib/analytics.ts        # running-balance series + per-member breakdowns
+src/lib/settlementProgress.ts # paid-payment keys + progress helpers
+src/lib/upi.ts              # UPI deep-link builder (INR only)
 src/lib/legs.ts             # route-leg reconciliation
 src/lib/labels.ts           # display labels/formatting
 src/lib/store/              # DataBackend (memory + supabase) + selector
@@ -205,5 +222,6 @@ The test suite covers: integer-cents parsing/formatting, equal-split exact
 rounding, exact split (including rejection on mismatch), late-joiner inclusion,
 early-leaver exclusion, partial splits, payer-also-in-split (no self-payment),
 circular-debt minimization, analytics (cumulative spend, running balances ending
-at final nets, late-joiner timing, transparency breakdown), and the full store
-CRUD + demo seed invariants.
+at final nets, late-joiner timing, transparency breakdown), UPI deep-link
+building (including encoding and INR/amount guards), settlement progress key
+toggling, and the full store CRUD + demo seed invariants.
