@@ -1,36 +1,192 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TripSplit
 
-## Getting Started
+A collaborative group trip planner with multi-stop routes and smart expense
+settlement. Plan the route, track shared expenses as the trip progresses, and
+get a fair, minimal-transaction settlement at the end — including friends who
+join late or leave early.
 
-First, run the development server:
+Built for the **GDG IIT Patna × Hack2Skill "TripSplit" hackathon**.
+
+## Overview
+
+Group trips are fun to plan and painful to settle. TripSplit solves both halves
+in one app:
+
+- **Plan** — a route with an origin, a destination, and any number of
+  intermediate stops, each with a travel mode between consecutive stops.
+- **Collaborate** — invite people with a shareable join code. Anyone can join an
+  ongoing trip at any time, and anyone can be marked as having left.
+- **Track** — log shared expenses in a few taps, with equal or exact splits.
+- **Settle** — end-of-trip analysis (total cost, per-person spend, category and
+  day-wise charts, paid-vs-consumed) plus a debt-simplified settlement plan that
+  minimizes the number of payments.
+
+## Features
+
+### Core (must-have)
+
+- **Trip & group management** — create a trip (name, origin, destination, dates,
+  base currency), join via code, record join date/time, mark members as left,
+  and manage roles (Trip Admin vs Member).
+- **Multi-stop route planning** — add, remove, edit, and reorder stops, and pick
+  a travel mode for every leg (car/cab, bus, train, flight, bike/two-wheeler,
+  walking). Each stop can carry arrival/departure times, stay duration, and
+  notes. Legs are reconciled automatically when the route changes.
+- **Expense tracking** — title, amount, category (stay, food, transport,
+  activities, shopping, other), date, who paid, and who it is split among, with
+  **equal** or **exact** split types.
+- **Late-joiner / early-leaver rule** — a member is only auto-included in
+  expenses dated on/after their join date (and excluded after they leave). Admins
+  can explicitly include or exclude anyone per expense.
+- **Exact rounding** — split amounts always sum exactly to the expense total.
+- **Live balances** — each person's running net balance at any point.
+- **End-of-trip analysis & settlement** — total cost, per-person spend,
+  category-wise breakdown, day-wise trend, paid-vs-consumed, and a minimized
+  transaction plan.
+
+### Extra features
+
+- **Deterministic integer-cents money** — all amounts are integer cents
+  end-to-end; no floating-point money math anywhere.
+- **Fixed / inherent costs** — mark costs known up front (hotel booking, cab,
+  tickets) so they can be entered before the trip.
+- **Route leg auto-reconciliation** — inserting or deleting a stop keeps the
+  whole group's route consistent (new legs default to car; surviving legs keep
+  their mode).
+- **Hand-rolled SVG/CSS charts** — no chart library, so no dependency or peer
+  issues.
+- **Seeded demo trip** — a pre-filled "Rajasthan Trip" (Delhi → Jaipur →
+  Pushkar → Udaipur) with a late joiner, so evaluators can explore everything
+  immediately.
+- **Responsive, mobile-first UI** — a clean Tailwind design that works on
+  phones (where trip members actually are).
+
+## Tech stack
+
+- **Next.js 16.5** (App Router, React 19, TypeScript) — Server Components for
+  reads, Server Actions for writes.
+- **Tailwind CSS 4** — styling (no `tailwind.config.js`).
+- **Supabase** (Postgres) — persistence + auth target; implemented as a
+  secondary, env-gated backend (see below).
+- **Vitest** — unit tests for the pure money/split/settlement logic.
+- **npm** — package manager.
+
+## Setup
+
+Requirements: Node.js 22+ (developed on 22.x) and npm.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev          # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The app runs out of the box against an **in-memory data backend** seeded with a
+demo trip. Open <http://localhost:3000/trips/trip-demo> to explore.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command             | What it does                                   |
+| ------------------- | ---------------------------------------------- |
+| `npm run dev`       | Start the dev server                           |
+| `npm run build`     | Production build (type-safe)                   |
+| `npm run start`     | Serve the production build                     |
+| `npm test`          | Run the unit tests (Vitest)                    |
+| `npm run lint`      | ESLint                                         |
 
-## Learn More
+## Environment variables
 
-To learn more about Next.js, take a look at the following resources:
+Copy `.env.example` to `.env.local` and fill in values as needed. The only
+variable that matters locally is:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Variable          | Description                                              | Default   |
+| ----------------- | -------------------------------------------------------- | --------- |
+| `DATA_BACKEND`    | `"memory"` (default) or `"supabase"`                     | `memory`  |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Supabase variables are only used when `DATA_BACKEND=supabase`:
 
-## Deploy on Vercel
+| Variable                     | Description                                |
+| ---------------------------- | ------------------------------------------ |
+| `SUPABASE_URL`               | Supabase project URL (server-only)         |
+| `SUPABASE_SERVICE_ROLE_KEY`  | Service-role key (**never expose publicly**) |
+| `NEXT_PUBLIC_SUPABASE_URL`   | Public URL (for future client usage)       |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public anon key                           |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Secrets are never committed. `.env.example` is committed; `.env.local` and real
+values are gitignored.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+> **Note:** this environment has no Supabase credentials, so the app ships with
+> the in-memory backend active. The Supabase backend and SQL migration
+> (`supabase/migrations/0001_init.sql`) are complete and dormant — they activate
+> once real keys are added.
+
+## How the late-joiner / early-leaver logic works
+
+Every member stores a `joined_at` time (and an optional `left_at`). When an
+expense with date `D` is split, a member is **auto-included** iff:
+
+```
+joined_at_date <= D   AND   (left_at is null  OR  left_at_date >= D)
+```
+
+i.e. they joined on/before the expense date and haven't left before it. Admins
+can override this per expense with an explicit **include** (bring a late joiner
+into an earlier expense) or an explicit **exclude** (exclude a member from a
+specific expense). Explicit exclusion wins.
+
+This logic lives in `src/lib/lateJoiners.ts` as pure, unit-tested functions
+(no DB/UI imports).
+
+## How the settlement logic works
+
+Settlement is deterministic integer-cents code in `src/lib/settlement.ts`:
+
+1. **Split resolution** — for each expense, compute each participant's share
+   (`equal` via `equalSplit`, `exact` via `exactSplit`), applying the
+   late-joiner rule.
+2. **Net balances** — `net = total_paid − total_consumed` for every member.
+   A positive net means the member is owed money; negative means they owe.
+3. **Minimize transactions** — a greedy algorithm repeatedly settles the largest
+   creditor against the largest debtor (`amount = min(credit, debt)`), which
+   minimizes the number of payments (debt simplification). Circular debts
+   (A→B→C→A) naturally collapse.
+
+Equal-split rounding: `base = floor(total / n)`, `remainder = total − base·n`;
+the first `remainder` people get `base + 1`, the rest get `base`, so shares
+always sum exactly to the total.
+
+All money is stored as integer cents (`src/lib/money.ts`); currency strings like
+`"1234.56"` are parsed without floats.
+
+## Project structure
+
+```
+src/lib/types.ts            # Trip, Member, Stop, Leg, Expense, settlement types
+src/lib/money.ts            # integer-cents parse/format helpers
+src/lib/splits.ts           # equal + exact split computation
+src/lib/lateJoiners.ts      # membership-at-date + auto include/exclude
+src/lib/settlement.ts       # net balances + minimized transactions
+src/lib/legs.ts             # route-leg reconciliation
+src/lib/labels.ts           # display labels/formatting
+src/lib/store/              # DataBackend (memory + supabase) + selector
+src/lib/__tests__/          # Vitest tests for the pure logic
+src/app/                    # App Router pages + Server Actions
+supabase/migrations/        # Postgres schema + RLS (for later provisioning)
+```
+
+## Demo trip
+
+The memory backend seeds a demo **Rajasthan Trip** (Delhi → Jaipur → Pushkar →
+Udaipur, Day 1–6) with members Aman (admin), Riya, Karan, and Neha (who joins on
+Day 4). It includes a hotel booking, a cab, a dinner, a scooter rental, and a
+city tour, so the late-joiner rule and settlement are immediately demonstrable.
+
+## Testing
+
+```bash
+npm test
+```
+
+The test suite covers: integer-cents parsing/formatting, equal-split exact
+rounding, exact split (including rejection on mismatch), late-joiner inclusion,
+early-leaver exclusion, partial splits, payer-also-in-split (no self-payment),
+circular-debt minimization, and the full store CRUD + demo seed invariants.
