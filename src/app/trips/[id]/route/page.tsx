@@ -8,6 +8,7 @@ import PageSkeleton from "@/components/PageSkeleton";
 import ConfirmSubmit from "@/components/ConfirmSubmit";
 import RealtimeRefresh from "@/components/RealtimeRefresh";
 import RouteMapClient from "@/components/RouteMapClient";
+import StopSuggestions from "@/components/StopSuggestions";
 import {
   addStopAction,
   deleteStopAction,
@@ -97,6 +98,8 @@ async function RouteContent({
                   index={i}
                   count={stops.length}
                   editing={edit === stop.id}
+                  origin={trip.origin}
+                  destination={trip.destination}
                 />
                 {leg ? <LegRow tripId={trip.id} leg={leg} fromName={stop.name} toName={stops[i + 1]?.name ?? ""} /> : null}
               </li>
@@ -116,12 +119,16 @@ function StopRow({
   index,
   count,
   editing,
+  origin,
+  destination,
 }: {
   tripId: string;
   stop: Stop;
   index: number;
   count: number;
   editing: boolean;
+  origin: string;
+  destination: string;
 }) {
   if (editing) {
     return (
@@ -207,6 +214,11 @@ function StopRow({
                 {stop.notes}
               </p>
             ) : null}
+            <StopSuggestions
+              stopName={stop.name}
+              origin={origin}
+              destination={destination}
+            />
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <MoveButton tripId={tripId} stopId={stop.id} direction="up" disabled={index === 0} />
