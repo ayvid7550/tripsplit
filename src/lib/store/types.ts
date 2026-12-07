@@ -26,7 +26,14 @@ export interface CreateTripInput {
 export type UpdateTripInput = Partial<
   Pick<
     Trip,
-    "name" | "origin" | "destination" | "startDate" | "endDate" | "currency" | "status"
+    | "name"
+    | "origin"
+    | "destination"
+    | "startDate"
+    | "endDate"
+    | "currency"
+    | "status"
+    | "settledKeys"
   >
 >;
 
@@ -35,9 +42,13 @@ export interface AddMemberInput {
   role?: Role;
   /** Defaults to now. */
   joinedAt?: string;
+  /** Optional UPI ID (e.g. name@bank) for settlement deep links. */
+  upiId?: string;
 }
 
-export type UpdateMemberInput = Partial<Pick<Member, "name" | "role" | "leftAt">>;
+export type UpdateMemberInput = Partial<
+  Pick<Member, "name" | "role" | "leftAt" | "upiId">
+>;
 
 export interface AddStopInput {
   name: string;

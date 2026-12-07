@@ -18,6 +18,8 @@ export interface Member {
   joinedAt: string;
   /** When this person left the trip, or null if still active. */
   leftAt: string | null;
+  /** Optional UPI ID (e.g. name@bank) used for "Pay via UPI" settlement links. */
+  upiId?: string;
   createdAt: string;
 }
 
@@ -113,6 +115,8 @@ export interface Trip {
   /** Short shareable code used to join the trip. */
   joinCode: string;
   status: TripStatus;
+  /** Stable keys (`fromId|toId|amountCents`) of settlement payments marked paid. */
+  settledKeys?: string[];
   createdAt: string;
 }
 

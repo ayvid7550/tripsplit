@@ -53,6 +53,8 @@ function mapTrip(row: Record<string, unknown>): Trip {
     currency: row.currency as Trip["currency"],
     joinCode: row.join_code as string,
     status: row.status as Trip["status"],
+    // Missing before migration 0003 is applied: default gracefully.
+    settledKeys: (row.settled_keys as string[] | null) ?? [],
     createdAt: row.created_at as string,
   };
 }
@@ -65,6 +67,8 @@ function mapMember(row: Record<string, unknown>): Member {
     role: row.role as Member["role"],
     joinedAt: row.joined_at as string,
     leftAt: (row.left_at as string | null) ?? null,
+    // Missing before migration 0003 is applied: default gracefully.
+    upiId: (row.upi_id as string | null) ?? "",
     createdAt: row.created_at as string,
   };
 }
@@ -177,6 +181,7 @@ export class SupabaseBackend implements DataBackend {
         ...(patch.endDate !== undefined && { end_date: patch.endDate }),
         ...(patch.currency !== undefined && { currency: patch.currency }),
         ...(patch.status !== undefined && { status: patch.status }),
+        ...(patch.settledKeys !== undefined && { settled_keys: patch.settledKeys }),
       })
       .eq("id", id)
       .select()
@@ -203,6 +208,7 @@ export class SupabaseBackend implements DataBackend {
         name: input.name,
         role: input.role ?? "member",
         joined_at: input.joinedAt ?? new Date().toISOString(),
+        ...(input.upiId !== undefined && { upi_id: input.upiId }),
       })
       .select()
       .single();
@@ -217,6 +223,7 @@ export class SupabaseBackend implements DataBackend {
         ...(patch.name !== undefined && { name: patch.name }),
         ...(patch.role !== undefined && { role: patch.role }),
         ...(patch.leftAt !== undefined && { left_at: patch.leftAt }),
+        ...(patch.upiId !== undefined && { upi_id: patch.upiId }),
       })
       .eq("id", memberId)
       .select()

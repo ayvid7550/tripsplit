@@ -4,6 +4,7 @@ import { getTripFull } from "@/lib/data";
 import { computeNetBalances, minimizeTransactions } from "@/lib/settlement";
 import { buildDailySeries } from "@/lib/analytics";
 import { formatMoney } from "@/lib/money";
+import { buildUpiUri } from "@/lib/upi";
 import { CATEGORY_LABELS } from "@/lib/labels";
 import type { ExpenseCategory, Member } from "@/lib/types";
 import TripNav from "@/components/TripNav";
@@ -235,23 +236,47 @@ async function AnalysisContent({ params }: { params: Promise<{ id: string }> }) 
               </p>
             ) : (
               <ul className="mt-3 space-y-2">
-                {transactions.map((t, i) => (
-                  <li
-                    key={`${t.fromMemberId}-${t.toMemberId}-${i}`}
-                    className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-950/40"
-                  >
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">
-                      {i + 1}
-                    </span>
-                    <span className="text-sm text-slate-700 dark:text-slate-300">
-                      <strong>{memberName(t.fromMemberId, members)}</strong> pays{" "}
-                      <strong>{memberName(t.toMemberId, members)}</strong>
-                    </span>
-                    <span className="ml-auto font-semibold text-slate-900 dark:text-slate-100">
-                      {formatMoney(t.amountCents, trip.currency)}
-                    </span>
-                  </li>
-                ))}
+                {transactions.map((t, i) => {
+                  const creditor = members.find((m) => m.id === t.toMemberId);
+                  const upiUri = creditor
+                    ? buildUpiUri({
+                        upiId: creditor.upiId ?? "",
+                        payeeName: creditor.name,
+                        amountCents: t.amountCents,
+                        currency: trip.currency,
+                        note: `${trip.name} settlement`,
+                      })
+                    : null;
+                  return (
+                    <li
+                      key={`${t.fromMemberId}-${t.toMemberId}-${i}`}
+                      className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-950/40"
+                    >
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">
+                        {i + 1}
+                      </span>
+                      <span className="text-sm text-slate-700 dark:text-slate-300">
+                        <strong>{memberName(t.fromMemberId, members)}</strong> pays{" "}
+                        <strong>{memberName(t.toMemberId, members)}</strong>
+                      </span>
+                      <span className="ml-auto font-semibold text-slate-900 dark:text-slate-100">
+                        {formatMoney(t.amountCents, trip.currency)}
+                      </span>
+                      {upiUri ? (
+                        <a
+                          href={upiUri}
+                          aria-label={`Pay ${creditor?.name} ${formatMoney(
+                            t.amountCents,
+                            trip.currency
+                          )} via UPI`}
+                          className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:border-slate-700 dark:text-indigo-400 dark:hover:bg-indigo-950/50"
+                        >
+                          Pay via UPI
+                        </a>
+                      ) : null}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </Card>

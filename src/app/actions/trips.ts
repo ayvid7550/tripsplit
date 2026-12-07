@@ -3,7 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getBackend } from "@/lib/store";
-import { canManageTrip, setSessionMember } from "@/lib/session";
+import {
+  canManageTrip,
+  getSessionMember,
+  setSessionMember,
+} from "@/lib/session";
 import type { Currency, Role } from "@/lib/types";
 
 function text(formData: FormData, key: string): string {
@@ -115,6 +119,48 @@ export async function setRoleAction(formData: FormData): Promise<void> {
   await getBackend().updateMember(memberId, { role });
   revalidatePath(`/trips/${tripId}`);
   redirect(`/trips/${tripId}`);
+}
+
+export async function setMemberUpiAction(formData: FormData): Promise<void> {
+  const tripId = text(formData, "tripId");
+  const memberId = text(formData, "memberId");
+  const upiId = text(formData, "upiId");
+  const route = `/trips/${tripId}`;
+
+  if (!tripId || !memberId) {
+    err(route, "Missing member.");
+  }
+  if (!upiId) {
+    err(route, "Enter a UPI ID like name@bank.");
+  }
+  if (/\s/.test(upiId) || !upiId.includes("@")) {
+    err(route, "That doesn't look like a UPI ID. Use a format like name@bank.");
+  }
+
+  const me = await getSessionMember(tripId);
+  const canManage = me === null || me.role === "admin";
+  if (!canManage && me?.id !== memberId) {
+    err(route, "You can only edit your own UPI ID.");
+  }
+
+  const backend = getBackend();
+  const members = await backend.listMembers(tripId);
+  if (!members.some((m) => m.id === memberId)) {
+    err(route, "Member not found.");
+  }
+
+  try {
+    await backend.updateMember(memberId, { upiId });
+  } catch {
+    err(
+      route,
+      "Could not save the UPI ID. The database may need the latest migration."
+    );
+  }
+
+  revalidatePath(route);
+  revalidatePath(`${route}/analysis`);
+  redirect(route);
 }
 
 export async function closeTripAction(formData: FormData): Promise<void> {

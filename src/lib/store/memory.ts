@@ -84,6 +84,7 @@ export class MemoryStore implements DataBackend {
       currency: input.currency,
       joinCode,
       status: "active",
+      settledKeys: [],
       createdAt,
     };
     this.trips.set(id, trip);
@@ -119,6 +120,7 @@ export class MemoryStore implements DataBackend {
       role: input.role ?? "member",
       joinedAt: input.joinedAt ?? createdAt,
       leftAt: null,
+      upiId: input.upiId ?? "",
       createdAt,
     };
     this.members.set(id, member);
@@ -286,6 +288,7 @@ export class MemoryStore implements DataBackend {
       currency: "INR",
       joinCode: "RAJ123",
       status: "active",
+      settledKeys: [],
       createdAt,
     };
     this.trips.set(trip.id, trip);
@@ -298,6 +301,7 @@ export class MemoryStore implements DataBackend {
         role: "admin",
         joinedAt: "2026-12-01T08:00:00.000Z",
         leftAt: null,
+        upiId: "aman@okhdfcbank",
         createdAt,
       },
       {
@@ -307,6 +311,7 @@ export class MemoryStore implements DataBackend {
         role: "member",
         joinedAt: "2026-12-01T08:00:00.000Z",
         leftAt: null,
+        upiId: "riya@okicici",
         createdAt,
       },
       {

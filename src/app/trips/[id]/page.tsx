@@ -14,25 +14,34 @@ import {
   addMemberAction,
   closeTripAction,
   markLeftAction,
+  setMemberUpiAction,
   setRoleAction,
 } from "@/app/actions/trips";
 
 export default function TripDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
 }) {
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8">
       <Suspense fallback={<PageSkeleton />}>
-        <TripDetail params={params} />
+        <TripDetail params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function TripDetail({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+async function TripDetail({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const [{ id }, { error }] = await Promise.all([params, searchParams]);
   const data = await getTripFull(id);
   if (!data) notFound();
 
@@ -105,6 +114,12 @@ async function TripDetail({ params }: { params: Promise<{ id: string }> }) {
         <TripNav tripId={trip.id} active="overview" />
       </div>
 
+      {error ? (
+        <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+          {error}
+        </p>
+      ) : null}
+
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
         <StatCard
           label="Total spend"
@@ -130,6 +145,7 @@ async function TripDetail({ params }: { params: Promise<{ id: string }> }) {
         members={members}
         joinCode={trip.joinCode}
         canManage={canManage}
+        currentMemberId={me?.id ?? null}
       />
     </>
   );
@@ -206,11 +222,13 @@ function MembersSection({
   members,
   joinCode,
   canManage,
+  currentMemberId,
 }: {
   tripId: string;
   members: Member[];
   joinCode: string;
   canManage: boolean;
+  currentMemberId: string | null;
 }) {
   return (
     <section className="mt-8">
@@ -225,7 +243,9 @@ function MembersSection({
 
       <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-          {members.map((member) => (
+          {members.map((member) => {
+            const canEditUpi = canManage || member.id === currentMemberId;
+            return (
             <li
               key={member.id}
               className="flex flex-wrap items-center gap-3 px-4 py-3"
@@ -257,44 +277,77 @@ function MembersSection({
                   Joined {formatDateTime(member.joinedAt)}
                   {member.leftAt ? ` · Left ${formatDateTime(member.leftAt)}` : ""}
                 </p>
+                {!canEditUpi && member.upiId ? (
+                  <p className="text-xs text-slate-400 dark:text-slate-500">
+                    UPI: {member.upiId}
+                  </p>
+                ) : null}
               </div>
 
-              {canManage ? (
-                <div className="flex items-center gap-2">
-                  <form action={markLeftAction}>
-                    <input type="hidden" name="tripId" value={tripId} />
-                    <input type="hidden" name="memberId" value={member.id} />
-                    <input
-                      type="hidden"
-                      name="left"
-                      value={member.leftAt ? "false" : "true"}
-                    />
-                    <button
-                      type="submit"
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              {canEditUpi || canManage ? (
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {canEditUpi ? (
+                    <form
+                      action={setMemberUpiAction}
+                      className="flex items-center gap-1.5"
                     >
-                      {member.leftAt ? "Mark active" : "Mark left"}
-                    </button>
-                  </form>
-                  <form action={setRoleAction}>
-                    <input type="hidden" name="tripId" value={tripId} />
-                    <input type="hidden" name="memberId" value={member.id} />
-                    <input
-                      type="hidden"
-                      name="role"
-                      value={member.role === "admin" ? "member" : "admin"}
-                    />
-                    <button
-                      type="submit"
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                    >
-                      {member.role === "admin" ? "Make member" : "Make admin"}
-                    </button>
-                  </form>
+                      <input type="hidden" name="tripId" value={tripId} />
+                      <input type="hidden" name="memberId" value={member.id} />
+                      <input
+                        name="upiId"
+                        defaultValue={member.upiId ?? ""}
+                        placeholder="name@bank"
+                        aria-label={`UPI ID for ${member.name}`}
+                        className="w-36 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400"
+                      />
+                      <button
+                        type="submit"
+                        className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:border-slate-700 dark:text-indigo-400 dark:hover:bg-indigo-950/50"
+                      >
+                        Save UPI
+                      </button>
+                    </form>
+                  ) : null}
+
+                  {canManage ? (
+                    <>
+                      <form action={markLeftAction}>
+                        <input type="hidden" name="tripId" value={tripId} />
+                        <input type="hidden" name="memberId" value={member.id} />
+                        <input
+                          type="hidden"
+                          name="left"
+                          value={member.leftAt ? "false" : "true"}
+                        />
+                        <button
+                          type="submit"
+                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                        >
+                          {member.leftAt ? "Mark active" : "Mark left"}
+                        </button>
+                      </form>
+                      <form action={setRoleAction}>
+                        <input type="hidden" name="tripId" value={tripId} />
+                        <input type="hidden" name="memberId" value={member.id} />
+                        <input
+                          type="hidden"
+                          name="role"
+                          value={member.role === "admin" ? "member" : "admin"}
+                        />
+                        <button
+                          type="submit"
+                          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                        >
+                          {member.role === "admin" ? "Make member" : "Make admin"}
+                        </button>
+                      </form>
+                    </>
+                  ) : null}
                 </div>
               ) : null}
             </li>
-          ))}
+            );
+          })}
         </ul>
 
         {canManage ? (
