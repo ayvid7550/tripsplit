@@ -77,3 +77,10 @@ and must never be exposed via `NEXT_PUBLIC_*`. Provide a `.env.example`.
   (no DB/UI imports) so they are unit-testable with Vitest.
 - Feature work consumes the schema + TypeScript types; it does not hand-edit
   migrations directly.
+
+## Docs
+
+- `ROADMAP.md` — forward plan, what's blocked on credentials, UI references.
+- `AUDIT.md` — code/design review + Section 4/5 requirement checklists.
+- `FEATURES.md` — extra-features menu with trade-offs (not yet implemented).
+- `REPORT.md` — build history/status.
