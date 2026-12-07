@@ -37,3 +37,6 @@ next-env.d.ts
 # supabase local (keep migrations and config.toml)
 supabase/.temp/
 supabase/.branches/
+
+# playwright mcp artifacts
+.playwright-mcp/
