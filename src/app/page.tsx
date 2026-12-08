@@ -332,6 +332,7 @@ export default function Home({
                   </p>
                   <Link
                     href={feature.link.href}
+                    prefetch={false}
                     className={
                       index === 0
                         ? "mt-5 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-lime"
