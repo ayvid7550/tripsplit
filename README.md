@@ -5,12 +5,13 @@ settlement. Plan the route, track shared expenses as the trip progresses, and
 get a fair, minimal-transaction settlement at the end — including friends who
 join late or leave early.
 
-Built for the **GDG IIT Patna × Hack2Skill "TripSplit" hackathon**.
+Built for the **GDG IIT Patna × Hack2Skill "TripSplit" hackathon** —
+[problem statement](TripSplit_PromptWarsPS_GDG.pdf).
 
 ## Live demo
 
 - **App:** https://tripsplit-sage-three.vercel.app
-- **Demo trip:** https://tripsplit-sage-three.vercel.app/demo (pre-filled "Rajasthan Trip")
+- **Demo:** https://tripsplit-sage-three.vercel.app/demo (private per-browser clone of the Rajasthan Trip)
 - **Source:** https://github.com/ayvid7550/tripsplit
 <!-- Optional demo video: paste the unlisted YouTube/Drive link here. -->
 
@@ -247,16 +248,16 @@ none of them set:
 | `RESEND_API_KEY`   | Enables "email settlement to me" via Resend                         |
 | `RESEND_FROM`      | Verified sender for settlement emails (default `TripSplit <onboarding@resend.dev>`) |
 
-Both AI features are **suggestions/notifications only**. The LLM never computes
-money; the settlement email body is formatted from the deterministic
+The AI suggestion feature and the settlement email are optional. The LLM never
+computes money; the settlement email body is formatted from the deterministic
 integer-cents settlement before it reaches Resend.
 
 See `.env.example` for the full list, including optional AI rate-limit knobs
 (`AI_*`) and deployment tooling. Secrets are never committed: `.env.example` is
 committed; `.env.local` and real values are gitignored.
 
-> **Live deployment:** the app runs on **Supabase (Postgres)** with Next.js Server
-> Actions on **Vercel**, and the demo trip is seeded via
+> **Live deployment:** the app is hosted on **Vercel** (Next.js Server Actions)
+> with **Supabase Postgres** as the database, and the demo trip is seeded via
 > `supabase/seed_demo.sql`. To run against Supabase yourself, apply the
 > migrations in order (`0001`–`0005`) and set `DATA_BACKEND=supabase` plus the
 > Supabase keys; otherwise it falls back to the in-memory backend. `0003_extras.sql`
