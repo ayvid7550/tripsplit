@@ -22,6 +22,8 @@ where a.trip_id = b.trip_id
   and a.ctid > b.ctid;
 
 alter table public.legs
+  drop constraint if exists legs_trip_pair_key;
+alter table public.legs
   add constraint legs_trip_pair_key unique (trip_id, from_stop_id, to_stop_id);
 
 -- Renumber any duplicate/gapped stop orders before adding uniqueness.
@@ -39,6 +41,8 @@ from ranked r
 where s.id = r.id
   and s."order" <> r.rn;
 
+alter table public.stops
+  drop constraint if exists stops_trip_order_key;
 alter table public.stops
   add constraint stops_trip_order_key unique (trip_id, "order");
 

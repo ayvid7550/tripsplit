@@ -35,6 +35,15 @@ drop policy if exists "legs_all_authenticated" on legs;
 drop policy if exists "expenses_all_authenticated" on expenses;
 drop policy if exists "expense_splits_all_authenticated" on expense_splits;
 
+-- Drop the new policies too so this migration can be re-run safely if a previous
+-- attempt stopped part-way through.
+drop policy if exists "trips_select_public" on trips;
+drop policy if exists "trip_members_select_public" on trip_members;
+drop policy if exists "stops_select_public" on stops;
+drop policy if exists "legs_select_public" on legs;
+drop policy if exists "expenses_select_public" on expenses;
+drop policy if exists "expense_splits_select_public" on expense_splits;
+
 create policy "trips_select_public" on trips
   for select to anon, authenticated using (true);
 create policy "trip_members_select_public" on trip_members
