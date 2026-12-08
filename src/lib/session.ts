@@ -12,12 +12,25 @@ import type { Member } from "./types";
 export const SESSION_COOKIE = "ts_session";
 /** Remembers the per-browser sandbox trip created for `/demo`. */
 export const DEMO_SANDBOX_COOKIE = "ts_demo";
-const SECRET = process.env.SESSION_SECRET ?? "dev-only-insecure-secret-change-me";
 
 export type SessionMap = Record<string, string>;
 
+/** Development-only fallback. Production must set SESSION_SECRET. */
+const DEV_SECRET = "dev-only-insecure-secret-change-me";
+
+function sessionSecret(): string {
+  const value = process.env.SESSION_SECRET?.trim();
+  if (value) return value;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "SESSION_SECRET must be set in production so session cookies cannot be forged."
+    );
+  }
+  return DEV_SECRET;
+}
+
 function sign(payload: string): string {
-  return createHmac("sha256", SECRET).update(payload).digest("base64url");
+  return createHmac("sha256", sessionSecret()).update(payload).digest("base64url");
 }
 
 export function encodeSessionValue(map: SessionMap): string {
@@ -106,5 +119,10 @@ export async function setDemoSandboxId(id: string): Promise<void> {
  */
 export async function canManageTrip(tripId: string): Promise<boolean> {
   const member = await getSessionMember(tripId);
-  return member === null || member.role === "admin";
+  return member?.role === "admin";
+}
+
+/** Whether this browser has joined the trip (any role). */
+export async function isTripMember(tripId: string): Promise<boolean> {
+  return (await getSessionMember(tripId)) !== null;
 }

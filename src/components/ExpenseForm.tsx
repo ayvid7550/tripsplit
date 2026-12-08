@@ -56,6 +56,9 @@ export default function ExpenseForm({
     initialExactInputs(expense)
   );
   const [error, setError] = useState<string | null>(null);
+  const [isFixedCost, setIsFixedCost] = useState(
+    expense?.isFixedCost ?? false
+  );
   // A new expense is "recorded" now; an edit keeps its original creation time so
   // members added after it stay excluded unless explicitly included.
   const [expenseCreatedAt] = useState(
@@ -63,8 +66,14 @@ export default function ExpenseForm({
   );
 
   const autoIds = useMemo(
-    () => resolveIncludedMemberIds({ members, date, expenseCreatedAt }),
-    [members, date, expenseCreatedAt]
+    () =>
+      resolveIncludedMemberIds({
+        members,
+        date,
+        expenseCreatedAt,
+        isFixedCost,
+      }),
+    [members, date, expenseCreatedAt, isFixedCost]
   );
 
   const includeIds = members
@@ -361,7 +370,8 @@ export default function ExpenseForm({
           type="checkbox"
           name="isFixedCost"
           value="true"
-          defaultChecked={expense?.isFixedCost ?? false}
+          checked={isFixedCost}
+          onChange={(event) => setIsFixedCost(event.target.checked)}
           className="h-4 w-4 accent-cobalt"
         />
         Fixed / inherent cost known up front

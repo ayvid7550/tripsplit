@@ -9,6 +9,7 @@ import type {
   Stop,
   Trip,
 } from "../types";
+import { randomInt } from "node:crypto";
 import { reconcileLegMeta } from "../legs";
 import { DEMO_CLONE_SUFFIX } from "../demoTrips";
 import { expenseFieldEquals, type ExpenseEditGuard } from "../expenseMerge";
@@ -35,7 +36,7 @@ function newJoinCode(existing: Set<string>): string {
   for (;;) {
     let code = "";
     for (let i = 0; i < 6; i++) {
-      code += JOIN_CODE_ALPHABET[Math.floor(Math.random() * JOIN_CODE_ALPHABET.length)];
+      code += JOIN_CODE_ALPHABET[randomInt(JOIN_CODE_ALPHABET.length)];
     }
     if (!existing.has(code)) return code;
   }

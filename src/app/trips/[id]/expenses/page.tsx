@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getTripFull } from "@/lib/data";
+import { getSessionMember } from "@/lib/session";
 import { computeNetBalances, expenseSplits } from "@/lib/settlement";
 import { formatMoney } from "@/lib/money";
 import { CATEGORY_LABELS, formatDate } from "@/lib/labels";
@@ -53,6 +54,8 @@ async function ExpensesContent({
   const balances = computeNetBalances(members, expenses);
   const editing = edit ? expenses.find((e) => e.id === edit) : undefined;
   const totalCents = expenses.reduce((sum, e) => sum + e.amountCents, 0);
+  const me = await getSessionMember(trip.id);
+  const canEdit = me !== null && trip.status === "active";
 
   return (
     <>
@@ -128,13 +131,21 @@ async function ExpensesContent({
           ) : null}
         </div>
         <div className="mt-3">
-          <ExpenseForm
-            key={editing?.id ?? "new"}
-            tripId={trip.id}
-            members={members}
-            defaultDate={trip.startDate}
-            expense={editing}
-          />
+          {canEdit ? (
+            <ExpenseForm
+              key={editing?.id ?? "new"}
+              tripId={trip.id}
+              members={members}
+              defaultDate={trip.startDate}
+              expense={editing}
+            />
+          ) : (
+            <p className="rounded-2xl border border-dashed border-line bg-canvas/40 px-4 py-6 text-sm text-muted">
+              {trip.status === "closed"
+                ? "This trip is closed. Reopen it from the overview to add or edit expenses."
+                : "Join this trip with its code to add or edit expenses."}
+            </p>
+          )}
         </div>
       </section>
 
@@ -169,7 +180,7 @@ async function ExpensesContent({
         )}
       </section>
 
-      <TripFab tripId={trip.id} />
+      {canEdit ? <TripFab tripId={trip.id} /> : null}
     </>
   );
 }

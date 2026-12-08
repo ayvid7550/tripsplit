@@ -68,8 +68,8 @@ in one app:
 - **Live balances** — each person's running net balance at any point.
 - **End-of-trip analysis & settlement** — total cost, per-person spend,
   category-wise breakdown, day-wise trend, balance-over-time and cumulative-spend
-  charts, paid-vs-consumed, and a debt-simplified transaction plan (minimal on
-  typical trips).
+  charts, paid-vs-consumed, and an exact minimum-transaction plan for up to
+  12 non-zero balances (deterministic greedy fallback above that).
 
 ### Extra features
 
@@ -118,10 +118,11 @@ All of the following are live on the deployed site.
   payer, split type, participants, fixed flag) from the expenses list. The add
   form is reused in edit mode, so late-joiner and exact-split validation still
   apply.
-- **Concurrent edit merging** — if two people edit the same expense at once,
+- **Concurrent expense merging** — if two people edit the same expense at once,
   independent field changes are merged (e.g. one renames it, the other changes
   the category); same-field conflicts are detected and shown instead of
-  silently overwriting someone's change.
+  silently overwriting someone's change. Route mutations use an atomic
+  database function once migration `0007_route_atomicity.sql` is applied.
 - **Delete confirmations** — destructive actions (delete expense, delete stop,
   close/reopen trip) ask for confirmation before submitting.
 - **Fixed / inherent costs** — mark costs known up front (hotel booking, cab,
@@ -166,9 +167,9 @@ All of the following are live on the deployed site.
 - **Tailwind CSS 4** — styling (no `tailwind.config.js`).
 - **Leaflet + OpenStreetMap** — route map, with Nominatim geocoding (no API
   key). Loaded client-side only.
-- **Supabase** (Postgres) — persistence + auth target; implemented as a
-  secondary, env-gated backend (see below). Its Realtime channel powers live
-  page refreshes when public keys are configured.
+- **Supabase** (Postgres) — persistence + Realtime. No Supabase Auth: identity is
+  a signed anonymous per-browser cookie. The browser receives only a SELECT-only
+  anon key; all writes go through the server-side service role.
 - **Vitest** — unit tests for the pure money/split/settlement logic.
 - **npm** — package manager.
 - **Vercel** — hosting for the Next.js app (Server Actions run as Vercel
@@ -259,13 +260,21 @@ committed; `.env.local` and real values are gitignored.
 > **Live deployment:** the app is hosted on **Vercel** (Next.js Server Actions)
 > with **Supabase Postgres** as the database, and the demo trip is seeded via
 > `supabase/seed_demo.sql`. To run against Supabase yourself, apply the
-> migrations in order (`0001`–`0005`) and set `DATA_BACKEND=supabase` plus the
-> Supabase keys; otherwise it falls back to the in-memory backend. `0003_extras.sql`
-> adds the UPI + settlement-progress columns, `0004_realtime.sql` publishes the
-> trip tables for Realtime, and `0005_member_email.sql` adds the optional member
-> `email` column. Realtime must also be enabled for the project/tables in the
-> Supabase dashboard (Database → Replication); without it pages still sync on
-> refresh and navigation.
+> migrations in order (`0001`–`0007`) and set `DATA_BACKEND=supabase` plus the
+> Supabase keys; otherwise it falls back to the in-memory backend.
+>
+> **Important — apply the security/route migrations on the live project:**
+> `0006_security.sql` revokes public writes and leaves `anon` with SELECT only
+> (for Realtime); `0007_route_atomicity.sql` adds unique route constraints and
+> the atomic add/delete/reorder functions. Run both in the Supabase SQL editor
+> (or `supabase db push`) before evaluating the live site.
+>
+> `0003_extras.sql` adds the UPI + settlement-progress columns,
+> `0004_realtime.sql` publishes the trip tables for Realtime, and
+> `0005_member_email.sql` adds the optional member `email` column. Realtime must
+> also be enabled for the project/tables in the Supabase dashboard
+> (Database → Replication); without it pages still sync on refresh and
+> navigation.
 
 ## How the late-joiner / early-leaver logic works
 
@@ -275,14 +284,25 @@ expense with date `D` is split, a member is **auto-included** iff:
 ```
 joined_at_date <= D
 AND (left_at is null OR left_at_date >= D)
-AND (expense.created_at is unknown OR joined_at <= expense.created_at)
+AND (
+  joined_at_date < D
+  OR is_fixed_cost
+  OR expense.created_at is unknown
+  OR joined_at <= expense.created_at
+)
 ```
 
-The last clause prevents a member who is added *after* an expense was recorded
-from retroactively paying for it, even if the expense date is on/after their join
-date. Admins can override the automatic rule per expense with an explicit
-**include** (bring a late joiner into an earlier expense) or an explicit
-**exclude** (exclude a member from a specific expense). Explicit exclusion wins.
+The last clause is a **same-day** guard: a member who joins on an earlier day
+than an expense is included even if the expense row was recorded before they
+joined (important for future-dated trips). A member who joins on the same day is
+only included if they had already joined when the expense was recorded. Fixed
+costs ignore this guard, so an up-front hotel/cab can include members who join
+before the cost date. Dates are compared in **Asia/Kolkata**, so a 02:00 IST
+join is treated as that calendar day rather than the previous UTC day.
+
+Admins can override the automatic rule per expense with an explicit **include**
+(bring a late joiner into an earlier expense) or an explicit **exclude**; only the
+trip admin can set those overrides. Explicit exclusion wins.
 
 This logic lives in `src/lib/lateJoiners.ts` as pure, unit-tested functions
 (no DB/UI imports).
@@ -296,16 +316,19 @@ Settlement is deterministic integer-cents code in `src/lib/settlement.ts`:
    late-joiner rule.
 2. **Net balances** — `net = total_paid − total_consumed` for every member.
    A positive net means the member is owed money; negative means they owe.
-3. **Minimize transactions** — a greedy algorithm repeatedly settles the largest
-   creditor against the largest debtor (`amount = min(credit, debt)`), which
-   reduces the number of payments (debt simplification). Circular debts
-   (A→B→C→A) naturally collapse. The exact minimum transaction count is NP-hard;
-   this heuristic matches it on typical trips and always uses at most `n − 1`
-   payments (where `n` is the number of non-zero balances).
+3. **Minimize transactions** — for up to 12 non-zero balances the app computes
+   the exact minimum by partitioning the balances into the maximum number of
+   zero-sum groups, then settling each group (a group of `k` people needs `k-1`
+   payments). Circular debts (A→B→C→A) collapse. Above 12 non-zero balances it
+   falls back to a deterministic greedy largest-creditor/largest-debtor plan,
+   which always uses at most `n − 1` payments. The exact minimum transaction
+   count is NP-hard in general; the fallback keeps the app responsive for very
+   large groups.
 
 Equal-split rounding: `base = floor(total / n)`, `remainder = total − base·n`;
 the first `remainder` people get `base + 1`, the rest get `base`, so shares
-always sum exactly to the total.
+always sum exactly to the total. Remainder cents are deterministic (member
+order), not random.
 
 All money is stored as integer cents (`src/lib/money.ts`); currency strings like
 `"1234.56"` are parsed without floats.
@@ -348,11 +371,55 @@ All money is stored as integer cents (`src/lib/money.ts`); currency strings like
   hidden from the trips list and the canonical demo stays pristine.
 - **Rate-limit memory:** per-IP and global AI ceilings are in-memory per server
   instance and reset on a cold start; the per-browser cookie limits persist.
-- **Settlement is a heuristic:** exact minimum transaction count is NP-hard; the
-  deterministic greedy plan matches the optimum on typical trips and always uses
-  at most `n − 1` payments.
+- **Settlement size:** exact minimum settlement is computed for up to 12
+  non-zero balances; larger groups use the deterministic greedy fallback
+  (always ≤ `n − 1` payments).
+- **Route atomicity:** the atomic route functions and unique constraints are in
+  `0007_route_atomicity.sql`; until that migration is applied the backend falls
+  back to the sequential path (functional, but not fully concurrency-safe).
+- **Rounding fairness:** equal-split remainder cents are deterministic and go to
+  the first participants in member order. Totals are always exact; the
+  distribution of the extra paisa is a known fairness simplification.
 - **Optional providers:** AI/email/map features need their keys/network; without
   them the app shows a friendly message and the core flow continues.
+
+## How to test the Section 5 scenarios
+
+1. **Anonymous read-only:** open a trip URL in a fresh browser profile (no
+   cookie). Admin/member controls are hidden and add/edit/delete actions are
+   rejected server-side. `/demo` still signs you in as the sandbox admin.
+2. **Locked database:** with the anon key, a `PATCH`/`DELETE` to `/rest/v1/*` is
+   denied after `0006_security.sql`; SELECT (Realtime) still works.
+3. **Late joiner:** create/edit a trip; add a member with **Joined on = Day 4**;
+   add an expense dated Day 2 and one dated Day 5. The Day 2 expense excludes
+   them; Day 5 includes them.
+4. **Early leaver:** in the member row, set **Left on = Day 3** (admin only).
+   A Day 4 expense excludes them; Day 2 still includes them.
+5. **Fixed cost:** enter a hotel before other members join, then add members
+   with join dates on/before the hotel date. The fixed cost includes them;
+   normal expenses recorded before their join still exclude them.
+6. **Partial/exact split:** uncheck a participant on an equal split; use exact
+   amounts for a custom split. ₹100 split 3 ways renders 33.34 + 33.33 + 33.33.
+7. **Circular debts:** have A pay for B+C, B pay for A+C, and C pay for A+B;
+   balances net to zero and the settlement shows no payments.
+8. **Concurrent edits:** in two browsers edit the same expense — different
+   fields merge; same-field changes show a conflict. After migration `0007`,
+   two simultaneous stop inserts keep unique, dense order.
+9. **Mid-route stop / mode:** insert a stop after an intermediate stop, then
+   change that leg's travel mode; both persist for all viewers.
+10. **Closed trip:** close the trip as admin; adding an expense, member or stop
+    is rejected until the admin reopens it. Marking settlement payments still
+    works.
+11. **Gate:** `npx tsc --noEmit && npm run lint && npm test && DATA_BACKEND=memory npm run build`.
+
+## Development notes
+
+- Scaffolded with `create-next-app` (Next.js 16) and standard open-source
+  libraries: Tailwind CSS 4, Supabase JS, Leaflet/OpenStreetMap, `qrcode`, and
+  Vitest.
+- AI-assisted development was used during the one-day hackathon. All money,
+  split, balance and settlement logic is deterministic integer-cents code and
+  covered by unit tests; an LLM is never used for money.
 
 ## Project structure
 
@@ -405,7 +472,7 @@ left-member note), AI suggestion prompt construction + provider selection
 (including the no-key fallback), settlement-email formatting + email validation,
 member email defaults/updates, and the full store CRUD + demo seed invariants.
 
-Current suite: **138 tests across 17 files**. Full gate:
+Current suite: **150 tests across 18 files**. Full gate:
 
 ```bash
 npx tsc --noEmit

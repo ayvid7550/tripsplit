@@ -262,6 +262,31 @@ describe("minimizeTransactions", () => {
     const ids = new Set(txs.flatMap((t) => [t.fromMemberId, t.toMemberId]));
     expect(ids.has("c")).toBe(false);
   });
+
+  it("finds the exact minimum using zero-sum groups (greedy counterexample)", () => {
+    const balances: Balance[] = [
+      { memberId: "a", paidCents: 0, owedCents: 0, netCents: -3 },
+      { memberId: "b", paidCents: 0, owedCents: 0, netCents: 7 },
+      { memberId: "c", paidCents: 0, owedCents: 0, netCents: -5 },
+      { memberId: "d", paidCents: 0, owedCents: 0, netCents: -4 },
+      { memberId: "e", paidCents: 0, owedCents: 0, netCents: 5 },
+    ];
+    const txs = minimizeTransactions(balances);
+    expect(txs).toHaveLength(3);
+
+    const remaining = new Map(balances.map((b) => [b.memberId, b.netCents]));
+    for (const tx of txs) {
+      remaining.set(
+        tx.fromMemberId,
+        (remaining.get(tx.fromMemberId) ?? 0) + tx.amountCents
+      );
+      remaining.set(
+        tx.toMemberId,
+        (remaining.get(tx.toMemberId) ?? 0) - tx.amountCents
+      );
+    }
+    for (const value of remaining.values()) expect(value).toBe(0);
+  });
 });
 
 describe("computeSettlement", () => {

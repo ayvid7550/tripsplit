@@ -164,4 +164,109 @@ describe("resolveIncludedMemberIds", () => {
     });
     expect(result).toEqual(["aman"]);
   });
+
+  it("uses the IST calendar date for a 02:00 IST join", () => {
+    const members = [
+      makeMember("aman", { joinedAt: "2026-01-01T08:00:00.000Z" }),
+      // 2026-01-03 02:00 IST == 2026-01-02 20:30 UTC
+      makeMember("neha", { joinedAt: "2026-01-02T20:30:00.000Z" }),
+    ];
+    expect(
+      resolveIncludedMemberIds({ members, date: "2026-01-02" })
+    ).toEqual(["aman"]);
+    expect(
+      resolveIncludedMemberIds({ members, date: "2026-01-03" })
+    ).toEqual(["aman", "neha"]);
+  });
+
+  it("uses the IST calendar date for a 02:00 IST leave", () => {
+    const members = [
+      makeMember("aman", { joinedAt: "2026-01-01T08:00:00.000Z" }),
+      makeMember("neha", {
+        joinedAt: "2026-01-01T08:00:00.000Z",
+        leftAt: "2026-01-02T20:30:00.000Z", // 2026-01-03 02:00 IST
+      }),
+    ];
+    expect(
+      resolveIncludedMemberIds({ members, date: "2026-01-03" })
+    ).toEqual(["aman", "neha"]);
+    expect(
+      resolveIncludedMemberIds({ members, date: "2026-01-04" })
+    ).toEqual(["aman"]);
+    expect(
+      resolveIncludedMemberIds({ members, date: "2026-01-02" })
+    ).toEqual(["aman", "neha"]);
+  });
+
+  it("lets fixed costs include later-added members whose join date is on/before the expense date", () => {
+    const members = [
+      makeMember("aman", { joinedAt: "2026-01-01T08:00:00.000Z" }),
+      makeMember("neha", { joinedAt: "2026-01-03T10:00:00.000Z" }),
+    ];
+    const options = {
+      members,
+      date: "2026-01-04",
+      expenseCreatedAt: "2026-01-02T10:00:00.000Z",
+    };
+    // Neha joined on an earlier day than the expense, so she is included for a
+    // future-dated expense even though the row was recorded before she joined.
+    expect(resolveIncludedMemberIds(options)).toEqual(["aman", "neha"]);
+    expect(resolveIncludedMemberIds({ ...options, isFixedCost: true })).toEqual([
+      "aman",
+      "neha",
+    ]);
+  });
+
+  it("fixed costs still respect the expense date and explicit exclusions", () => {
+    const members = [
+      makeMember("aman", { joinedAt: "2026-01-01T08:00:00.000Z" }),
+      makeMember("neha", { joinedAt: "2026-01-05T10:00:00.000Z" }),
+    ];
+    expect(
+      resolveIncludedMemberIds({
+        members,
+        date: "2026-01-04",
+        expenseCreatedAt: "2026-01-02T10:00:00.000Z",
+        isFixedCost: true,
+      })
+    ).toEqual(["aman"]);
+    expect(
+      resolveIncludedMemberIds({
+        members,
+        date: "2026-01-04",
+        expenseCreatedAt: "2026-01-02T10:00:00.000Z",
+        isFixedCost: true,
+        explicitExcludeIds: ["aman"],
+      })
+    ).toEqual([]);
+  });
+
+  it("excludes a same-day joiner who joined after a regular expense was recorded", () => {
+    const members = [
+      makeMember("aman", { joinedAt: "2026-01-01T08:00:00.000Z" }),
+      makeMember("neha", { joinedAt: "2026-01-02T15:00:00.000Z" }),
+    ];
+    expect(
+      resolveIncludedMemberIds({
+        members,
+        date: "2026-01-02",
+        expenseCreatedAt: "2026-01-02T10:00:00.000Z",
+      })
+    ).toEqual(["aman"]);
+  });
+
+  it("includes a same-day joiner for a fixed cost recorded before they joined", () => {
+    const members = [
+      makeMember("aman", { joinedAt: "2026-01-01T08:00:00.000Z" }),
+      makeMember("neha", { joinedAt: "2026-01-02T15:00:00.000Z" }),
+    ];
+    expect(
+      resolveIncludedMemberIds({
+        members,
+        date: "2026-01-02",
+        expenseCreatedAt: "2026-01-02T10:00:00.000Z",
+        isFixedCost: true,
+      })
+    ).toEqual(["aman", "neha"]);
+  });
 });

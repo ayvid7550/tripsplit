@@ -3,6 +3,7 @@
 // unit-testable with Vitest.
 
 import type { Expense, Member, Stop, Trip } from "./types";
+import { APP_TIME_ZONE, isoDateInTimeZone } from "./dates";
 
 export type ActivityType =
   | "trip_created"
@@ -60,7 +61,9 @@ export function buildActivity({
       type: "member_joined",
       at: member.joinedAt,
       title: `${member.name} joined`,
-      detail: member.leftAt ? `Left the trip on ${member.leftAt.slice(0, 10)}` : undefined,
+      detail: member.leftAt
+        ? `Left the trip on ${isoDateInTimeZone(member.leftAt, APP_TIME_ZONE)}`
+        : undefined,
     });
   }
 

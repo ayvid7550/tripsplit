@@ -1,6 +1,7 @@
 // Pure, deterministic late-joiner / early-leaver membership logic. No DB/UI imports.
 
 import type { Member } from "./types";
+import { APP_TIME_ZONE, isoDateInTimeZone } from "./dates";
 
 /**
  * Whether a member is active on a given date (YYYY-MM-DD), comparing date parts
@@ -12,12 +13,13 @@ import type { Member } from "./types";
 export function isActiveOnDate(
   joinedAt: string,
   leftAt: string | null,
-  date: string
+  date: string,
+  timeZone: string = APP_TIME_ZONE
 ): boolean {
-  const joinedDate = joinedAt.slice(0, 10);
+  const joinedDate = isoDateInTimeZone(joinedAt, timeZone);
   if (joinedDate > date) return false; // joined after this date
   if (leftAt != null) {
-    const leftDate = leftAt.slice(0, 10);
+    const leftDate = isoDateInTimeZone(leftAt, timeZone);
     if (leftDate < date) return false; // left before this date
   }
   return true;
@@ -34,6 +36,10 @@ export interface InclusionOptions {
    * Omit to fall back to the date-only rule.
    */
   expenseCreatedAt?: string;
+  /** Fixed/inherent costs use the date rule only (ignore recorded-at time). */
+  isFixedCost?: boolean;
+  /** Time zone used to compare join/leave dates (default Asia/Kolkata). */
+  timeZone?: string;
   /** Members forced in regardless of the automatic rule. */
   explicitIncludeIds?: string[];
   /** Members forced out regardless of the automatic rule. */
@@ -56,9 +62,22 @@ export function resolveIncludedMemberIds(opts: InclusionOptions): string[] {
   const result: string[] = [];
   for (const member of opts.members) {
     if (exclude.has(member.id)) continue;
-    const activeOnDate = isActiveOnDate(member.joinedAt, member.leftAt, opts.date);
+    const joinedDate = isoDateInTimeZone(member.joinedAt, opts.timeZone);
+    const activeOnDate = isActiveOnDate(
+      member.joinedAt,
+      member.leftAt,
+      opts.date,
+      opts.timeZone
+    );
+    // If the member joined on an earlier calendar day, they are part of the
+    // group by the expense date even if the expense row was recorded earlier
+    // (e.g. a future trip). If they joined on the same day, only include them
+    // when they had already joined by the time the expense was recorded. Fixed
+    // costs are known up front and ignore the recorded-at clause.
     const joinedBeforeExpense =
+      opts.isFixedCost === true ||
       opts.expenseCreatedAt === undefined ||
+      joinedDate < opts.date ||
       member.joinedAt <= opts.expenseCreatedAt;
     const auto = activeOnDate && joinedBeforeExpense;
     if (auto || include.has(member.id)) {

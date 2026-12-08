@@ -31,6 +31,7 @@ export function expenseSplits(
     members,
     date: expense.date,
     expenseCreatedAt: expense.createdAt,
+    isFixedCost: expense.isFixedCost,
     explicitIncludeIds: expense.explicitIncludeIds,
     explicitExcludeIds: expense.explicitExcludeIds,
   });
@@ -85,37 +86,44 @@ export function computeNetBalances(
 }
 
 /**
- * Minimize the number of settlement transactions. Greedy: repeatedly settle the
- * largest creditor with the largest debtor. Ties are broken by member id for a
- * fully deterministic result.
+ * Minimize the number of settlement transactions.
+ *
+ * For up to 12 non-zero balances we compute the exact minimum by partitioning
+ * the balances into the maximum number of zero-sum groups (each group of k
+ * people settles in k-1 payments, so the total is n - groups). For larger
+ * trips, fall back to the deterministic greedy heuristic, which is still
+ * debt-simplified and uses at most n-1 payments.
  */
-export function minimizeTransactions(balances: Balance[]): SettlementTransaction[] {
-  const entries = balances
-    .map((b) => ({ memberId: b.memberId, net: b.netCents }))
-    .filter((e) => e.net !== 0);
+const MAX_EXACT_MEMBERS = 12;
 
+interface NetEntry {
+  memberId: string;
+  net: number;
+}
+
+function settleGreedy(entries: NetEntry[]): SettlementTransaction[] {
   const transactions: SettlementTransaction[] = [];
 
   for (;;) {
-    let creditor: (typeof entries)[number] | null = null;
-    let debtor: (typeof entries)[number] | null = null;
+    let creditor: NetEntry | null = null;
+    let debtor: NetEntry | null = null;
 
-    for (const e of entries) {
+    for (const entry of entries) {
       if (
-        e.net > 0 &&
+        entry.net > 0 &&
         (creditor === null ||
-          e.net > creditor.net ||
-          (e.net === creditor.net && e.memberId < creditor.memberId))
+          entry.net > creditor.net ||
+          (entry.net === creditor.net && entry.memberId < creditor.memberId))
       ) {
-        creditor = e;
+        creditor = entry;
       }
       if (
-        e.net < 0 &&
+        entry.net < 0 &&
         (debtor === null ||
-          e.net < debtor.net ||
-          (e.net === debtor.net && e.memberId < debtor.memberId))
+          entry.net < debtor.net ||
+          (entry.net === debtor.net && entry.memberId < debtor.memberId))
       ) {
-        debtor = e;
+        debtor = entry;
       }
     }
 
@@ -132,6 +140,70 @@ export function minimizeTransactions(balances: Balance[]): SettlementTransaction
   }
 
   return transactions;
+}
+
+function settleExact(entries: NetEntry[]): SettlementTransaction[] {
+  const ordered = [...entries].sort((a, b) =>
+    a.memberId < b.memberId ? -1 : a.memberId > b.memberId ? 1 : 0
+  );
+  const n = ordered.length;
+  const totalMasks = 1 << n;
+  const sums = new Array<number>(totalMasks).fill(0);
+  for (let mask = 1; mask < totalMasks; mask++) {
+    const lsb = mask & -mask;
+    const index = 31 - Math.clz32(lsb);
+    sums[mask] = sums[mask ^ lsb] + ordered[index].net;
+  }
+
+  // dp[mask] = max number of zero-sum groups covering `mask`.
+  const dp = new Int32Array(totalMasks);
+  const choice = new Int32Array(totalMasks);
+  for (let mask = 1; mask < totalMasks; mask++) {
+    if (sums[mask] === 0) {
+      dp[mask] = 1;
+      choice[mask] = mask;
+    }
+    for (let sub = (mask - 1) & mask; sub > 0; sub = (sub - 1) & mask) {
+      if (sums[sub] !== 0) continue;
+      const rest = mask ^ sub;
+      if (rest !== 0 && dp[rest] === 0) continue;
+      const candidate = dp[rest] + 1;
+      if (candidate > dp[mask]) {
+        dp[mask] = candidate;
+        choice[mask] = sub;
+      }
+    }
+  }
+
+  if (dp[totalMasks - 1] === 0) return settleGreedy([...entries]);
+
+  const groups: NetEntry[][] = [];
+  let mask = totalMasks - 1;
+  while (mask !== 0) {
+    const sub = choice[mask] || mask;
+    const group: NetEntry[] = [];
+    for (let i = 0; i < n; i++) {
+      if ((sub & (1 << i)) !== 0) group.push({ ...ordered[i] });
+    }
+    groups.push(group);
+    mask ^= sub;
+  }
+
+  return groups.flatMap((group) => settleGreedy(group));
+}
+
+export function minimizeTransactions(balances: Balance[]): SettlementTransaction[] {
+  const entries: NetEntry[] = balances
+    .map((balance) => ({
+      memberId: balance.memberId,
+      net: balance.netCents,
+    }))
+    .filter((entry) => entry.net !== 0);
+
+  if (entries.length === 0) return [];
+  return entries.length <= MAX_EXACT_MEMBERS
+    ? settleExact(entries)
+    : settleGreedy(entries);
 }
 
 /**

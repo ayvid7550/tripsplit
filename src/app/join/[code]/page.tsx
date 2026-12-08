@@ -59,6 +59,15 @@ async function JoinContent({ params }: { params: Promise<{ code: string }> }) {
 
       <form action={joinTripAction} className="space-y-3 p-5 sm:p-6">
         <input type="hidden" name="code" value={trip.joinCode} />
+        {trip.status === "closed" ? (
+          <p
+            role="status"
+            className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
+          >
+            This trip is closed. You can join to view it, but editing is disabled
+            until an admin reopens it.
+          </p>
+        ) : null}
         <div>
           <label className={labelClass} htmlFor="join-name">
             Your name

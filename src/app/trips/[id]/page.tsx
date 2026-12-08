@@ -34,10 +34,12 @@ import {
   addMemberAction,
   closeTripAction,
   markLeftAction,
+  setMemberDatesAction,
   setMemberEmailAction,
   setMemberUpiAction,
   setRoleAction,
 } from "@/app/actions/trips";
+import { isoDateInTimeZone } from "@/lib/dates";
 
 export default function TripDetailPage({
   params,
@@ -79,7 +81,7 @@ async function TripDetail({
   const me = await getSessionMember(trip.id);
   const mine = me ? balances.find((b) => b.memberId === me.id) : undefined;
   const myNet = mine?.netCents ?? 0;
-  const canManage = me === null || me.role === "admin";
+  const canManage = me?.role === "admin";
   const activeMembers = members.filter((m) => !m.leftAt);
 
   const h = await headers();
@@ -311,7 +313,7 @@ async function TripDetail({
         currentMemberId={me?.id ?? null}
       />
 
-      <TripFab tripId={trip.id} />
+      {me ? <TripFab tripId={trip.id} /> : null}
     </>
   );
 }
@@ -422,6 +424,16 @@ function AddMemberForm({
         <option value="member">Member</option>
         <option value="admin">Admin</option>
       </select>
+      <label className="flex flex-col gap-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted sm:w-40">
+        Joined on (optional)
+        <input
+          type="date"
+          name="joinedOn"
+          aria-label="Joined on (optional)"
+          title="Joined on (optional — defaults to now)"
+          className={inputClass}
+        />
+      </label>
       <SubmitButton
         pendingLabel="Adding…"
         className={buttonClasses({ className: "shrink-0" })}
@@ -469,6 +481,10 @@ function MembersSection({
           {members.map((member) => {
             const canEditUpi = canManage || member.id === currentMemberId;
             const isMe = member.id === currentMemberId;
+            const joinedDate = isoDateInTimeZone(member.joinedAt);
+            const leftDate = member.leftAt
+              ? isoDateInTimeZone(member.leftAt)
+              : "";
             return (
               <li
                 key={member.id}
@@ -552,39 +568,90 @@ function MembersSection({
                     ) : null}
 
                     {canManage ? (
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        <form action={markLeftAction}>
-                          <input type="hidden" name="tripId" value={tripId} />
-                          <input type="hidden" name="memberId" value={member.id} />
-                          <input
-                            type="hidden"
-                            name="left"
-                            value={member.leftAt ? "false" : "true"}
-                          />
-                          <button
-                            type="submit"
-                            className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-[11px] font-semibold text-muted transition hover:bg-canvas hover:text-ink"
+                      <div>
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          <form action={markLeftAction}>
+                            <input type="hidden" name="tripId" value={tripId} />
+                            <input
+                              type="hidden"
+                              name="memberId"
+                              value={member.id}
+                            />
+                            <input
+                              type="hidden"
+                              name="left"
+                              value={member.leftAt ? "false" : "true"}
+                            />
+                            <button
+                              type="submit"
+                              className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-[11px] font-semibold text-muted transition hover:bg-canvas hover:text-ink"
+                            >
+                              {member.leftAt ? "Mark active" : "Mark left now"}
+                            </button>
+                          </form>
+                          <form action={setRoleAction}>
+                            <input type="hidden" name="tripId" value={tripId} />
+                            <input
+                              type="hidden"
+                              name="memberId"
+                              value={member.id}
+                            />
+                            <input
+                              type="hidden"
+                              name="role"
+                              value={member.role === "admin" ? "member" : "admin"}
+                            />
+                            <button
+                              type="submit"
+                              className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-[11px] font-semibold text-muted transition hover:bg-canvas hover:text-ink"
+                            >
+                              {member.role === "admin"
+                                ? "Make member"
+                                : "Make admin"}
+                            </button>
+                          </form>
+                        </div>
+
+                        <details className="mt-2 rounded-xl border border-line bg-canvas/40 px-3 py-2">
+                          <summary className="cursor-pointer list-none text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+                            Edit join / leave dates
+                          </summary>
+                          <form
+                            action={setMemberDatesAction}
+                            className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
                           >
-                            {member.leftAt ? "Mark active" : "Mark left"}
-                          </button>
-                        </form>
-                        <form action={setRoleAction}>
-                          <input type="hidden" name="tripId" value={tripId} />
-                          <input type="hidden" name="memberId" value={member.id} />
-                          <input
-                            type="hidden"
-                            name="role"
-                            value={member.role === "admin" ? "member" : "admin"}
-                          />
-                          <button
-                            type="submit"
-                            className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-[11px] font-semibold text-muted transition hover:bg-canvas hover:text-ink"
-                          >
-                            {member.role === "admin"
-                              ? "Make member"
-                              : "Make admin"}
-                          </button>
-                        </form>
+                            <input type="hidden" name="tripId" value={tripId} />
+                            <input
+                              type="hidden"
+                              name="memberId"
+                              value={member.id}
+                            />
+                            <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+                              Joined on
+                              <input
+                                type="date"
+                                name="joinedOn"
+                                defaultValue={joinedDate}
+                                className={cn(inputClass, "mt-1 py-2")}
+                              />
+                            </label>
+                            <label className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+                              Left on (blank = active)
+                              <input
+                                type="date"
+                                name="leftOn"
+                                defaultValue={leftDate}
+                                className={cn(inputClass, "mt-1 py-2")}
+                              />
+                            </label>
+                            <button
+                              type="submit"
+                              className="inline-flex min-h-11 items-center justify-center rounded-full border border-line px-3 text-xs font-semibold text-cobalt transition hover:bg-cobalt-tint"
+                            >
+                              Save dates
+                            </button>
+                          </form>
+                        </details>
                       </div>
                     ) : null}
                   </div>

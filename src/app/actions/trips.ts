@@ -8,8 +8,13 @@ import {
   getSessionMember,
   setSessionMember,
 } from "@/lib/session";
-import { toggleSettlementKey } from "@/lib/settlementProgress";
+import { computeNetBalances, minimizeTransactions } from "@/lib/settlement";
+import {
+  settlementKey,
+  toggleSettlementKey,
+} from "@/lib/settlementProgress";
 import { isValidEmail } from "@/lib/email";
+import { endOfDayIST, isValidDateInput, startOfDayIST } from "@/lib/dates";
 import type { Currency, Role } from "@/lib/types";
 
 function text(formData: FormData, key: string): string {
@@ -19,6 +24,19 @@ function text(formData: FormData, key: string): string {
 
 function err(url: string, message: string): never {
   redirect(`${url}?error=${encodeURIComponent(message)}`);
+}
+
+async function assertOpenTrip(tripId: string): Promise<void> {
+  const trip = await getBackend().getTrip(tripId);
+  if (!trip) {
+    err(`/trips/${tripId}`, "Trip not found.");
+  }
+  if (trip.status === "closed") {
+    err(
+      `/trips/${tripId}`,
+      "This trip is closed. Reopen it to make changes."
+    );
+  }
 }
 
 export async function createTripAction(formData: FormData): Promise<void> {
@@ -90,15 +108,27 @@ export async function addMemberAction(formData: FormData): Promise<void> {
   const tripId = text(formData, "tripId");
   const name = text(formData, "name");
   const role = (text(formData, "role") || "member") as Role;
+  const joinedOn = text(formData, "joinedOn");
 
   if (!tripId || !name) {
     err(`/trips/${tripId}`, "Member name is required.");
   }
+  if (role !== "admin" && role !== "member") {
+    err(`/trips/${tripId}`, "Invalid role.");
+  }
+  if (joinedOn && !isValidDateInput(joinedOn)) {
+    err(`/trips/${tripId}`, "Enter a valid join date.");
+  }
   if (!(await canManageTrip(tripId))) {
     err(`/trips/${tripId}`, "Only the trip admin can add members.");
   }
+  await assertOpenTrip(tripId);
 
-  await getBackend().addMember(tripId, { name, role });
+  await getBackend().addMember(tripId, {
+    name,
+    role,
+    ...(joinedOn ? { joinedAt: startOfDayIST(joinedOn) } : {}),
+  });
   revalidatePath(`/trips/${tripId}`);
 }
 
@@ -106,14 +136,66 @@ export async function markLeftAction(formData: FormData): Promise<void> {
   const tripId = text(formData, "tripId");
   const memberId = text(formData, "memberId");
   const left = text(formData, "left") === "true";
+  const leftOn = text(formData, "leftOn");
 
   if (!(await canManageTrip(tripId))) {
     err(`/trips/${tripId}`, "Only the trip admin can change members.");
   }
+  await assertOpenTrip(tripId);
+  if (leftOn && !isValidDateInput(leftOn)) {
+    err(`/trips/${tripId}`, "Enter a valid leave date.");
+  }
 
-  await getBackend().updateMember(memberId, {
-    leftAt: left ? new Date().toISOString() : null,
-  });
+  const members = await getBackend().listMembers(tripId);
+  const member = members.find((m) => m.id === memberId);
+  if (!member) {
+    err(`/trips/${tripId}`, "Member not found.");
+  }
+
+  const leftAt = left
+    ? leftOn
+      ? endOfDayIST(leftOn)
+      : new Date().toISOString()
+    : null;
+
+  if (leftAt && leftAt < member.joinedAt) {
+    err(`/trips/${tripId}`, "Leave date cannot be before the join date.");
+  }
+
+  await getBackend().updateMember(memberId, { leftAt });
+  revalidatePath(`/trips/${tripId}`);
+}
+
+export async function setMemberDatesAction(formData: FormData): Promise<void> {
+  const tripId = text(formData, "tripId");
+  const memberId = text(formData, "memberId");
+  const joinedOn = text(formData, "joinedOn");
+  const leftOn = text(formData, "leftOn");
+
+  if (!(await canManageTrip(tripId))) {
+    err(`/trips/${tripId}`, "Only the trip admin can change member dates.");
+  }
+  await assertOpenTrip(tripId);
+  if (joinedOn && !isValidDateInput(joinedOn)) {
+    err(`/trips/${tripId}`, "Enter a valid join date.");
+  }
+  if (leftOn && !isValidDateInput(leftOn)) {
+    err(`/trips/${tripId}`, "Enter a valid leave date.");
+  }
+
+  const members = await getBackend().listMembers(tripId);
+  const member = members.find((m) => m.id === memberId);
+  if (!member) {
+    err(`/trips/${tripId}`, "Member not found.");
+  }
+
+  const joinedAt = joinedOn ? startOfDayIST(joinedOn) : member.joinedAt;
+  const leftAt = leftOn ? endOfDayIST(leftOn) : null;
+  if (leftAt && leftAt < joinedAt) {
+    err(`/trips/${tripId}`, "Leave date cannot be before the join date.");
+  }
+
+  await getBackend().updateMember(memberId, { joinedAt, leftAt });
   revalidatePath(`/trips/${tripId}`);
 }
 
@@ -124,6 +206,15 @@ export async function setRoleAction(formData: FormData): Promise<void> {
 
   if (!(await canManageTrip(tripId))) {
     err(`/trips/${tripId}`, "Only the trip admin can change roles.");
+  }
+  await assertOpenTrip(tripId);
+  if (role !== "admin" && role !== "member") {
+    err(`/trips/${tripId}`, "Invalid role.");
+  }
+
+  const members = await getBackend().listMembers(tripId);
+  if (!members.some((m) => m.id === memberId)) {
+    err(`/trips/${tripId}`, "Member not found.");
   }
 
   await getBackend().updateMember(memberId, { role });
@@ -147,8 +238,11 @@ export async function setMemberUpiAction(formData: FormData): Promise<void> {
   }
 
   const me = await getSessionMember(tripId);
-  const canManage = me === null || me.role === "admin";
-  if (!canManage && me?.id !== memberId) {
+  if (!me) {
+    err(route, "Join this trip first.");
+  }
+  const canManage = me.role === "admin";
+  if (!canManage && me.id !== memberId) {
     err(route, "You can only edit your own UPI ID.");
   }
 
@@ -185,8 +279,11 @@ export async function setMemberEmailAction(formData: FormData): Promise<void> {
   }
 
   const me = await getSessionMember(tripId);
-  const canManage = me === null || me.role === "admin";
-  if (!canManage && me?.id !== memberId) {
+  if (!me) {
+    err(route, "Join this trip first.");
+  }
+  const canManage = me.role === "admin";
+  if (!canManage && me.id !== memberId) {
     err(route, "You can only edit your own email.");
   }
 
@@ -232,7 +329,40 @@ export async function toggleSettlementPaidAction(
     err(route, "Trip not found.");
   }
 
-  const nextKeys = toggleSettlementKey(trip.settledKeys ?? [], {
+  const me = await getSessionMember(tripId);
+  if (!me) {
+    err(route, "Join this trip first.");
+  }
+
+  const members = await backend.listMembers(tripId);
+  if (
+    !members.some((m) => m.id === fromMemberId) ||
+    !members.some((m) => m.id === toMemberId)
+  ) {
+    err(route, "Invalid settlement payment.");
+  }
+
+  const expenses = await backend.listExpenses(tripId);
+  const transactions = minimizeTransactions(
+    computeNetBalances(members, expenses)
+  );
+  if (
+    !transactions.some(
+      (tx) =>
+        tx.fromMemberId === fromMemberId &&
+        tx.toMemberId === toMemberId &&
+        tx.amountCents === amountCents
+    )
+  ) {
+    err(route, "That settlement payment is no longer part of the plan.");
+  }
+
+  // Drop stale marks whose payment no longer exists, then toggle this one.
+  const currentKeys = new Set(transactions.map(settlementKey));
+  const validKeys = (trip.settledKeys ?? []).filter((key) =>
+    currentKeys.has(key)
+  );
+  const nextKeys = toggleSettlementKey(validKeys, {
     fromMemberId,
     toMemberId,
     amountCents,

@@ -50,7 +50,7 @@ export interface AddMemberInput {
 }
 
 export type UpdateMemberInput = Partial<
-  Pick<Member, "name" | "role" | "leftAt" | "upiId" | "email">
+  Pick<Member, "name" | "role" | "joinedAt" | "leftAt" | "upiId" | "email">
 >;
 
 export interface AddStopInput {

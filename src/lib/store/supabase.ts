@@ -4,7 +4,7 @@
 // by default. See supabase/migrations/0001_init.sql for the schema + RLS.
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { randomUUID } from "node:crypto";
+import { randomUUID, randomInt } from "node:crypto";
 import type { Expense, Leg, Member, Stop, Trip } from "../types";
 import { reconcileLegMeta } from "../legs";
 import { DEMO_CLONE_SUFFIX } from "../demoTrips";
@@ -167,6 +167,15 @@ function mapExpense(row: Record<string, unknown>): Expense {
     isFixedCost: Boolean(row.is_fixed_cost),
     createdAt: row.created_at as string,
   };
+}
+
+function isMissingRpc(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  return (
+    error.code === "PGRST202" ||
+    error.code === "42883" ||
+    /could not find the function|does not exist/i.test(error.message ?? "")
+  );
 }
 
 export class SupabaseBackend implements DataBackend {
@@ -446,6 +455,7 @@ export class SupabaseBackend implements DataBackend {
       .update({
         ...(patch.name !== undefined && { name: patch.name }),
         ...(patch.role !== undefined && { role: patch.role }),
+        ...(patch.joinedAt !== undefined && { joined_at: patch.joinedAt }),
         ...(patch.leftAt !== undefined && { left_at: patch.leftAt }),
         ...(patch.upiId !== undefined && { upi_id: patch.upiId }),
         ...(patch.email !== undefined && { email: patch.email }),
@@ -468,6 +478,27 @@ export class SupabaseBackend implements DataBackend {
   }
 
   async addStop(tripId: string, input: AddStopInput): Promise<Stop> {
+    const { data, error } = await getClient().rpc("add_stop_atomic", {
+      p_trip: tripId,
+      p_name: input.name,
+      p_position: input.position ?? null,
+      p_arrival: input.arrivalAt ?? null,
+      p_departure: input.departureAt ?? null,
+      p_stay: input.stayHours ?? null,
+      p_notes: input.notes ?? "",
+    });
+    if (error) {
+      if (isMissingRpc(error)) return this.addStopLegacy(tripId, input);
+      throw error;
+    }
+    const row = Array.isArray(data) ? data[0] : data;
+    return mapStop(row as Record<string, unknown>);
+  }
+
+  private async addStopLegacy(
+    tripId: string,
+    input: AddStopInput
+  ): Promise<Stop> {
     // Keep the route order dense (0..n-1) and support inserting mid-route, then
     // reconcile legs so the new consecutive pair gets a travel mode.
     const stops = await this.listStops(tripId);
@@ -527,6 +558,26 @@ export class SupabaseBackend implements DataBackend {
       .maybeSingle();
     if (fetchError) throw fetchError;
 
+    const tripId = row?.trip_id as string | undefined;
+    if (tripId) {
+      const { error } = await getClient().rpc("delete_stop_atomic", {
+        p_trip: tripId,
+        p_stop: stopId,
+      });
+      if (!error) return;
+      if (!isMissingRpc(error)) throw error;
+    }
+    return this.deleteStopLegacy(stopId);
+  }
+
+  private async deleteStopLegacy(stopId: string): Promise<void> {
+    const { data: row, error: fetchError } = await getClient()
+      .from("stops")
+      .select("trip_id")
+      .eq("id", stopId)
+      .maybeSingle();
+    if (fetchError) throw fetchError;
+
     const { error } = await getClient().from("stops").delete().eq("id", stopId);
     if (error) throw error;
 
@@ -547,6 +598,19 @@ export class SupabaseBackend implements DataBackend {
   }
 
   async reorderStops(tripId: string, orderedStopIds: string[]): Promise<void> {
+    const { error } = await getClient().rpc("reorder_stops_atomic", {
+      p_trip: tripId,
+      p_ordered: orderedStopIds,
+    });
+    if (!error) return;
+    if (!isMissingRpc(error)) throw error;
+    return this.reorderStopsLegacy(tripId, orderedStopIds);
+  }
+
+  private async reorderStopsLegacy(
+    tripId: string,
+    orderedStopIds: string[]
+  ): Promise<void> {
     const stops = await this.listStops(tripId);
     if (orderedStopIds.length !== stops.length) {
       throw new Error("Reorder must include every stop exactly once");
@@ -696,7 +760,7 @@ export class SupabaseBackend implements DataBackend {
     for (let attempt = 0; attempt < 10; attempt++) {
       let code = "";
       for (let i = 0; i < 6; i++) {
-        code += alphabet[Math.floor(Math.random() * alphabet.length)];
+        code += alphabet[randomInt(alphabet.length)];
       }
       const { data, error } = await getClient()
         .from("trips")

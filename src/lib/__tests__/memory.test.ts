@@ -150,6 +150,31 @@ describe("MemoryStore CRUD", () => {
     expect(await store.listExpenses(trip.id)).toHaveLength(0);
   });
 
+  it("stores and updates member join/leave dates", async () => {
+    const trip = await store.createTrip({
+      name: "Trip",
+      origin: "A",
+      destination: "B",
+      startDate: "2026-02-01",
+      endDate: "2026-02-05",
+      currency: "INR",
+      adminName: "Admin",
+    });
+    const neha = await store.addMember(trip.id, {
+      name: "Neha",
+      role: "member",
+      joinedAt: "2026-02-04T00:00:00.000Z",
+    });
+    expect(neha.joinedAt).toBe("2026-02-04T00:00:00.000Z");
+
+    const updated = await store.updateMember(neha.id, {
+      joinedAt: "2026-02-03T00:00:00.000Z",
+      leftAt: "2026-02-05T00:00:00.000Z",
+    });
+    expect(updated?.joinedAt).toBe("2026-02-03T00:00:00.000Z");
+    expect(updated?.leftAt).toBe("2026-02-05T00:00:00.000Z");
+  });
+
   it("guards expense updates against a stale base snapshot", async () => {
     const trip = await store.createTrip({
       name: "Trip",

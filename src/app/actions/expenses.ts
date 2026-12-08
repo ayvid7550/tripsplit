@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getBackend } from "@/lib/store";
+import { getSessionMember } from "@/lib/session";
 import { toCents } from "@/lib/money";
 import { resolveIncludedMemberIds } from "@/lib/lateJoiners";
 import {
@@ -11,7 +12,7 @@ import {
   parseExpenseEditSnapshot,
   type ExpenseEditField,
 } from "@/lib/expenseMerge";
-import type { ExpenseCategory, SplitType } from "@/lib/types";
+import type { Expense, ExpenseCategory, Member, SplitType } from "@/lib/types";
 
 function text(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -35,6 +36,16 @@ function fail(tripId: string, message: string): never {
   redirect(`${expensesRoute(tripId)}?error=${encodeURIComponent(message)}`);
 }
 
+async function requireOpenTrip(tripId: string): Promise<void> {
+  const trip = await getBackend().getTrip(tripId);
+  if (!trip) {
+    fail(tripId, "Trip not found.");
+  }
+  if (trip.status === "closed") {
+    fail(tripId, "This trip is closed. Reopen it to make changes.");
+  }
+}
+
 interface ExpenseFields {
   title: string;
   amountCents: number;
@@ -53,10 +64,20 @@ interface ExpenseFields {
  * paths enforce identical rules (including exact-split totals and the
  * late-joiner participant check). Redirects with a friendly message on error.
  */
+function sameIdSet(a: readonly string[], b: readonly string[]): boolean {
+  const left = new Set(a);
+  const right = new Set(b);
+  if (left.size !== right.size) return false;
+  for (const id of left) if (!right.has(id)) return false;
+  return true;
+}
+
 async function parseExpenseFields(
   formData: FormData,
   tripId: string,
-  expenseCreatedAt: string
+  expenseCreatedAt: string,
+  actor: Member | null,
+  existing?: Expense
 ): Promise<ExpenseFields> {
   const title = text(formData, "title");
   const amountRaw = text(formData, "amount");
@@ -81,6 +102,12 @@ async function parseExpenseFields(
   }
 
   const backend = getBackend();
+  const members = await backend.listMembers(tripId);
+  const memberIds = new Set(members.map((m) => m.id));
+
+  if (!memberIds.has(paidByMemberId)) {
+    fail(tripId, "Choose a payer who is part of this trip.");
+  }
 
   if (splitType === "exact") {
     const rawExact = text(formData, "exactAmounts"); // JSON { memberId: "12.34" }
@@ -93,6 +120,9 @@ async function parseExpenseFields(
 
     const exactAmounts: Record<string, number> = {};
     for (const [memberId, raw] of Object.entries(parsed)) {
+      if (!memberIds.has(memberId)) {
+        fail(tripId, "One of the exact-split people is not part of this trip.");
+      }
       try {
         exactAmounts[memberId] = toCents(raw);
       } catch {
@@ -106,6 +136,40 @@ async function parseExpenseFields(
         tripId,
         `Exact split sums to ${sum / 100}, but the total is ${amountCents / 100}.`
       );
+    }
+
+    const submittedIds = Object.entries(exactAmounts)
+      .filter(([, value]) => value > 0)
+      .map(([id]) => id);
+    if (actor?.role !== "admin") {
+      if (existing) {
+        const existingIds = Object.entries(existing.exactAmounts)
+          .filter(([, value]) => value > 0)
+          .map(([id]) => id);
+        if (!sameIdSet(submittedIds, existingIds)) {
+          fail(
+            tripId,
+            "Only the trip admin can change who is in the exact split."
+          );
+        }
+      } else {
+        const automatic = new Set(
+          resolveIncludedMemberIds({
+            members,
+            date,
+            expenseCreatedAt,
+            isFixedCost,
+          })
+        );
+        for (const id of submittedIds) {
+          if (!automatic.has(id)) {
+            fail(
+              tripId,
+              "Only the trip admin can include someone outside the automatic split."
+            );
+          }
+        }
+      }
     }
 
     return {
@@ -125,14 +189,33 @@ async function parseExpenseFields(
   const explicitIncludeIds = splitCsv(formData, "explicitIncludeIds");
   const explicitExcludeIds = splitCsv(formData, "explicitExcludeIds");
 
+  for (const id of [...explicitIncludeIds, ...explicitExcludeIds]) {
+    if (!memberIds.has(id)) {
+      fail(tripId, "One of the selected people is not part of this trip.");
+    }
+  }
+
+  if (actor?.role !== "admin") {
+    if (existing) {
+      if (
+        !sameIdSet(explicitIncludeIds, existing.explicitIncludeIds) ||
+        !sameIdSet(explicitExcludeIds, existing.explicitExcludeIds)
+      ) {
+        fail(tripId, "Only the trip admin can change the split participants.");
+      }
+    } else if (explicitIncludeIds.length > 0 || explicitExcludeIds.length > 0) {
+      fail(tripId, "Only the trip admin can override the automatic split.");
+    }
+  }
+
   // Reject an equal split with no participants (e.g. everyone excluded, or all
   // members inactive on the expense date) so it can never create a shareless
   // expense that breaks balances at read time.
-  const members = await backend.listMembers(tripId);
   const included = resolveIncludedMemberIds({
     members,
     date,
     expenseCreatedAt,
+    isFixedCost,
     explicitIncludeIds,
     explicitExcludeIds,
   });
@@ -156,10 +239,16 @@ async function parseExpenseFields(
 
 export async function addExpenseAction(formData: FormData): Promise<void> {
   const tripId = text(formData, "tripId");
+  const me = await getSessionMember(tripId);
+  if (!me) {
+    fail(tripId, "Join this trip first.");
+  }
+  await requireOpenTrip(tripId);
   const fields = await parseExpenseFields(
     formData,
     tripId,
-    new Date().toISOString()
+    new Date().toISOString(),
+    me
   );
 
   await getBackend().addExpense(tripId, fields);
@@ -171,10 +260,16 @@ export async function addExpenseAction(formData: FormData): Promise<void> {
 export async function updateExpenseAction(formData: FormData): Promise<void> {
   const tripId = text(formData, "tripId");
   const expenseId = text(formData, "expenseId");
+  const me = await getSessionMember(tripId);
 
+  if (!me) {
+    fail(tripId, "Join this trip first.");
+  }
   if (!expenseId) {
     fail(tripId, "Missing expense to update.");
   }
+
+  await requireOpenTrip(tripId);
 
   const backend = getBackend();
   const baseOverride = parseExpenseEditSnapshot(text(formData, "baseExpense"));
@@ -192,7 +287,13 @@ export async function updateExpenseAction(formData: FormData): Promise<void> {
 
     // Keep the original recorded time so a member added after this expense stays
     // excluded from it (unless explicitly included), even while editing.
-    const fields = await parseExpenseFields(formData, tripId, existing.createdAt);
+    const fields = await parseExpenseFields(
+      formData,
+      tripId,
+      existing.createdAt,
+      me,
+      existing
+    );
     const current = expenseEditSnapshot(existing);
     const base = baseOverride ?? current;
     const { patch, conflicts } = mergeExpenseEdit(base, fields, current);
@@ -230,6 +331,17 @@ export async function updateExpenseAction(formData: FormData): Promise<void> {
 export async function deleteExpenseAction(formData: FormData): Promise<void> {
   const tripId = text(formData, "tripId");
   const expenseId = text(formData, "expenseId");
+  const me = await getSessionMember(tripId);
+  if (!me) {
+    fail(tripId, "Join this trip first.");
+  }
+  await requireOpenTrip(tripId);
+
+  const expenses = await getBackend().listExpenses(tripId);
+  if (!expenses.some((expense) => expense.id === expenseId)) {
+    fail(tripId, "Expense not found.");
+  }
+
   await getBackend().deleteExpense(expenseId);
   revalidatePath(expensesRoute(tripId));
   revalidatePath(`/trips/${tripId}`);
