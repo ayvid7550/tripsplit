@@ -406,8 +406,11 @@ All money is stored as integer cents (`src/lib/money.ts`); currency strings like
 5. **Fixed cost:** enter a hotel before other members join, then add members
    with join dates on/before the hotel date. The fixed cost includes them;
    normal expenses recorded before their join still exclude them.
-6. **Partial/exact split:** uncheck a participant on an equal split; use exact
-   amounts for a custom split. ₹100 split 3 ways renders 33.34 + 33.33 + 33.33.
+6. **Partial/exact split:** as a regular **member** (join with a second
+   browser/profile), uncheck a participant on an equal split — this must save,
+   because excluding people is allowed to everyone. Use exact amounts for a
+   custom split. ₹100 split 3 ways renders 33.34 + 33.33 + 33.33. Only
+   force-adding someone the join-date rule excludes is admin-only.
 7. **Circular debts:** have A pay for B+C, B pay for A+C, and C pay for A+B;
    balances net to zero and the settlement shows no payments.
 8. **Concurrent edits:** in two browsers edit the same expense — different
