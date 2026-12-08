@@ -299,9 +299,12 @@ costs ignore this guard, so an up-front hotel/cab can include members who join
 before the cost date. Dates are compared in **Asia/Kolkata**, so a 02:00 IST
 join is treated as that calendar day rather than the previous UTC day.
 
-Admins can override the automatic rule per expense with an explicit **include**
-(bring a late joiner into an earlier expense) or an explicit **exclude**; only the
-trip admin can set those overrides. Explicit exclusion wins.
+Anyone on the trip can **exclude** people from a given expense (the “split among
+only some people” case). Only the trip admin can **force-include** someone the
+join/leave rule excludes (e.g. bring a late joiner into an earlier expense).
+Explicit exclusion wins. The new-expense form defaults to today in IST, so a
+member who just joined is included when they log current spend; a historical
+expense still needs an admin include if they were not there on that date.
 
 This logic lives in `src/lib/lateJoiners.ts` as pure, unit-tested functions
 (no DB/UI imports).
