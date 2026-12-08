@@ -80,6 +80,5 @@ and must never be exposed via `NEXT_PUBLIC_*`. Provide a `.env.example`.
 
 ## Docs
 
-- Internal planning notes (`ROADMAP.md`, `AUDIT.md`, `FEATURES.md`, `REPORT.md`)
-  are kept locally and gitignored so they are not published. `README.md` is the
-  public doc.
+- `README.md` is the public documentation (setup, env vars, late-joiner and
+  settlement logic, feature list, screenshots).

@@ -12,6 +12,7 @@ Built for the **GDG IIT Patna × Hack2Skill "TripSplit" hackathon**.
 - **App:** https://tripsplit-sage-three.vercel.app
 - **Demo trip:** https://tripsplit-sage-three.vercel.app/demo (pre-filled "Rajasthan Trip")
 - **Source:** https://github.com/ayvid7550/tripsplit
+<!-- Optional demo video: paste the unlisted YouTube/Drive link here. -->
 
 No signup needed — open the demo (or create a trip) and you're the admin of that
 trip. Data persists to Supabase.
@@ -29,6 +30,18 @@ in one app:
 - **Settle** — end-of-trip analysis (total cost, per-person spend, category and
   day-wise charts, paid-vs-consumed) plus a debt-simplified settlement plan that
   reduces the number of payments.
+
+### Requirement coverage
+
+| Problem-statement area | Implemented |
+| --- | --- |
+| **4.1 Trip creation** | Name, origin, destination, dates, base currency; creator becomes Trip Admin; invite by join code/link/QR; members join any time with a recorded join time; leave time; Admin/Member roles. |
+| **4.2 Multi-stop routes** | Origin + destination + any number of intermediate stops; add/edit/delete/reorder, including inserting mid-route; per-leg travel mode (car/cab, bus, train, flight, bike, walking); per-stop arrival/departure/stay/notes; group-wide sync. |
+| **4.3 Expense tracking** | Title, amount, category, date, one payer, selected participants; equal or exact splits; late-joiner/early-leaver rules with explicit overrides; fixed/inherent costs; integer-cent rounding that always reconciles. |
+| **4.4 Live balances** | Per-person paid / share / running net balance on the Expenses tab, plus a balance-over-time chart on Analysis. |
+| **4.5 Analysis & settlement** | Total cost, per-person spend, category donut, day-wise spend, paid-vs-consumed, and a who-pays-whom plan with debt simplification. |
+| **4.6 Frontend & UX** | Mobile-first responsive UI, bottom nav + FAB, loading progress/skeletons, empty states, friendly errors, fast expense entry, inline route editing. |
+| **4.7 Deployment** | Live on Vercel with Supabase Postgres; public GitHub repo with setup, env docs, screenshots, and this README. |
 
 ## Features
 
@@ -157,6 +170,27 @@ All of the following are live on the deployed site.
   page refreshes when public keys are configured.
 - **Vitest** — unit tests for the pure money/split/settlement logic.
 - **npm** — package manager.
+- **Vercel** — hosting for the Next.js app (Server Actions run as Vercel
+  Functions); **Supabase** hosts the Postgres database and Realtime channel.
+
+## Architecture
+
+```
+Browser
+  └─ Next.js App Router (Vercel)
+       ├─ Server Components  → read pages
+       ├─ Server Actions     → validated writes
+       └─ DataBackend
+            ├─ Supabase Postgres (+ Realtime)  → production/live
+            └─ In-memory store                 → zero-config local/demo
+```
+
+- No separate Express/Node backend: reads and writes go through Next.js Server
+  Components and Server Actions.
+- All money, route, late-joiner and settlement logic lives in pure modules under
+  `src/lib/` and is unit-tested with Vitest.
+- The same `DataBackend` interface powers the in-memory store and Supabase, so
+  local development and the deployed app share one code path.
 
 ## Setup
 
@@ -200,6 +234,8 @@ trip pages, even on the in-memory backend:
 | `SUPABASE_SERVICE_ROLE_KEY`  | Service-role key (**never expose publicly**) |
 | `NEXT_PUBLIC_SUPABASE_URL`   | Public URL (persistence + Realtime)        |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public anon key (persistence + Realtime) |
+| `SESSION_SECRET`             | HMAC secret for the signed session cookie (set in production) |
+| `DATABASE_URL`               | Optional direct Postgres URL for migration tooling |
 
 Optional integrations are env-gated and fail gracefully — the app works with
 none of them set:
@@ -215,8 +251,9 @@ Both AI features are **suggestions/notifications only**. The LLM never computes
 money; the settlement email body is formatted from the deterministic
 integer-cents settlement before it reaches Resend.
 
-Secrets are never committed. `.env.example` is committed; `.env.local` and real
-values are gitignored.
+See `.env.example` for the full list, including optional AI rate-limit knobs
+(`AI_*`) and deployment tooling. Secrets are never committed: `.env.example` is
+committed; `.env.local` and real values are gitignored.
 
 > **Live deployment:** the app runs on **Supabase (Postgres)** with Next.js Server
 > Actions on **Vercel**, and the demo trip is seeded via
@@ -235,13 +272,16 @@ Every member stores a `joined_at` time (and an optional `left_at`). When an
 expense with date `D` is split, a member is **auto-included** iff:
 
 ```
-joined_at_date <= D   AND   (left_at is null  OR  left_at_date >= D)
+joined_at_date <= D
+AND (left_at is null OR left_at_date >= D)
+AND (expense.created_at is unknown OR joined_at <= expense.created_at)
 ```
 
-i.e. they joined on/before the expense date and haven't left before it. Admins
-can override this per expense with an explicit **include** (bring a late joiner
-into an earlier expense) or an explicit **exclude** (exclude a member from a
-specific expense). Explicit exclusion wins.
+The last clause prevents a member who is added *after* an expense was recorded
+from retroactively paying for it, even if the expense date is on/after their join
+date. Admins can override the automatic rule per expense with an explicit
+**include** (bring a late joiner into an earlier expense) or an explicit
+**exclude** (exclude a member from a specific expense). Explicit exclusion wins.
 
 This logic lives in `src/lib/lateJoiners.ts` as pure, unit-tested functions
 (no DB/UI imports).
@@ -269,6 +309,50 @@ always sum exactly to the total.
 All money is stored as integer cents (`src/lib/money.ts`); currency strings like
 `"1234.56"` are parsed without floats.
 
+## Edge cases handled
+
+| Scenario | Behaviour |
+| --- | --- |
+| Person joins mid-trip | Auto-included only in expenses dated on/after their join date and recorded after they joined; earlier expenses are excluded unless an Admin explicitly includes them. |
+| Person leaves early | Excluded from expenses after their leave date; earlier expenses remain theirs. |
+| Expense split among only some people | Only the selected participants get a share; everyone else has a ₹0 share. |
+| Payer is also in the split | Their own share is subtracted in `paid − consumed`; no self-payment is generated. |
+| Amounts don't divide evenly | Integer-cent remainder is distributed one paisa at a time; shares always sum exactly to the total. |
+| Circular debts | Net balances are computed first, so cycles cancel; the plan only creates debtor→creditor payments. |
+| Two people edit at once | Field-level three-way merge: different fields combine; same-field conflicts are surfaced instead of silently overwritten. |
+| Stop added between existing stops | Position is preserved, legs are reconciled, and the new order is shared with the group. |
+| Travel mode changed | Saved for that leg and shown for that journey; other legs keep their own modes. |
+
+## Security & privacy
+
+- **Anonymous identity, no accounts:** an HMAC-signed `ts_session` cookie maps
+  trip IDs to member IDs. No passwords or personal accounts are stored.
+- **Server-only secrets:** the Supabase service-role key is read only on the
+  server and is never exposed via `NEXT_PUBLIC_*`.
+- **Money never touches an LLM:** all splits, balances and settlement amounts are
+  deterministic integer-cents code; AI suggestions are informational only.
+- **Optional integrations are fail-soft:** AI, email and map/geocoding features
+  are env-gated, time-boxed, and degrade gracefully; the core app works without
+  them. AI suggestions are rate-limited and cached to protect a shared free-tier
+  key.
+- **No secrets in git:** `.env.local` is gitignored; only `.env.example`
+  placeholders are committed.
+
+## Known limitations
+
+- **No accounts:** the trips list is scoped to the browser's signed session
+  cookie. On a new device, open the trip via its join code/link; clearing cookies
+  loses the shortcut, not the trip data.
+- **Demo sandboxes:** `/demo` creates a private per-browser clone; clones are
+  hidden from the trips list and the canonical demo stays pristine.
+- **Rate-limit memory:** per-IP and global AI ceilings are in-memory per server
+  instance and reset on a cold start; the per-browser cookie limits persist.
+- **Settlement is a heuristic:** exact minimum transaction count is NP-hard; the
+  deterministic greedy plan matches the optimum on typical trips and always uses
+  at most `n − 1` payments.
+- **Optional providers:** AI/email/map features need their keys/network; without
+  them the app shows a friendly message and the core flow continues.
+
 ## Project structure
 
 ```
@@ -293,12 +377,15 @@ supabase/migrations/        # Postgres schema + RLS (for later provisioning)
 
 ## Demo trip
 
-Open **`/demo`** (https://tripsplit-sage-three.vercel.app/demo) to land on a
-pre-filled **Rajasthan Trip** (Delhi → Jaipur → Pushkar → Udaipur, Day 1–6) with
-Aman (admin), Riya, Karan, and Neha (who joins on Day 4). It includes a hotel
-booking, a cab, a dinner, a scooter rental, and a city tour, so the late-joiner
-rule and settlement are immediately demonstrable. The demo is seeded in Supabase
-by `supabase/seed_demo.sql`, and the in-memory backend seeds it on first run.
+Open **`/demo`** (https://tripsplit-sage-three.vercel.app/demo) to get a private
+**`Rajasthan Trip (demo)`** clone, signed in as its admin. Edits stay in that
+browser's clone; the canonical **Rajasthan Trip** (join code `RAJ123`) and other
+devices are untouched, and demo clones are hidden from the trips list. The clone
+has Delhi → Jaipur → Pushkar → Udaipur (Day 1–6) with Aman (admin), Riya, Karan,
+and Neha (who joins on Day 4). It includes a hotel booking, a cab, a dinner, a
+scooter rental, and a city tour, so the late-joiner rule and settlement are
+immediately demonstrable. The demo is seeded in Supabase by
+`supabase/seed_demo.sql`, and the in-memory backend seeds it on first run.
 
 ## Testing
 
@@ -316,3 +403,12 @@ toggling, the activity feed (ordering, deterministic ties, empty trips, the
 left-member note), AI suggestion prompt construction + provider selection
 (including the no-key fallback), settlement-email formatting + email validation,
 member email defaults/updates, and the full store CRUD + demo seed invariants.
+
+Current suite: **138 tests across 17 files**. Full gate:
+
+```bash
+npx tsc --noEmit
+npm run lint
+npm test
+DATA_BACKEND=memory npm run build
+```

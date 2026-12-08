@@ -1,7 +1,8 @@
 {
-  "name": "scaffold_tmp",
+  "name": "tripsplit",
   "version": "0.1.0",
   "private": true,
+  "description": "Collaborative multi-stop trip planner with fair expense splitting and settlement",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
