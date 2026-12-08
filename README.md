@@ -13,7 +13,7 @@ Built for the **GDG IIT Patna × Hack2Skill "TripSplit" hackathon** —
 - **App:** https://tripsplit-sage-three.vercel.app
 - **Demo:** https://tripsplit-sage-three.vercel.app/demo (private per-browser clone of the Rajasthan Trip)
 - **Source:** https://github.com/ayvid7550/tripsplit
-<!-- Optional demo video: paste the unlisted YouTube/Drive link here. -->
+- **Demo video:** https://youtu.be/ebIlc2auE6M
 
 No signup needed — open the demo (or create a trip) and you're the admin of that
 trip. Data persists to Supabase.
