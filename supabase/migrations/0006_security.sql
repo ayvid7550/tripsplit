@@ -1,7 +1,9 @@
 -- 0006_security.sql
--- Lock down the public API. The browser only needs SELECT (for Supabase
--- Realtime); every write goes through Next.js Server Actions using the
--- server-only service-role key.
+-- Lock down the public API: revoke public writes. Every write goes through
+-- Next.js Server Actions using the server-only service-role key.
+--
+-- NOTE: 0008_lock_down_reads.sql supersedes the SELECT grant below. The app no
+-- longer uses browser-side Realtime, so anonymous reads are removed entirely.
 --
 -- IMPORTANT: apply this migration in the Supabase SQL editor (or `supabase db
 -- push`) before evaluating the live site. The application code alone cannot

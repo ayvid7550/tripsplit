@@ -5,8 +5,7 @@ settlement. Plan the route, track shared expenses as the trip progresses, and
 get a fair, minimal-transaction settlement at the end — including friends who
 join late or leave early.
 
-Built for the **GDG IIT Patna × Hack2Skill "TripSplit" hackathon** —
-[problem statement](TripSplit_PromptWarsPS_GDG.pdf).
+Built for the **GDG IIT Patna × Hack2Skill "TripSplit" hackathon**.
 
 ## Live demo
 
@@ -37,7 +36,7 @@ in one app:
 | Problem-statement area | Implemented |
 | --- | --- |
 | **4.1 Trip creation** | Name, origin, destination, dates, base currency; creator becomes Trip Admin; invite by join code/link/QR; members join any time with a recorded join time; leave time; Admin/Member roles. |
-| **4.2 Multi-stop routes** | Origin + destination + any number of intermediate stops; add/edit/delete/reorder, including inserting mid-route; per-leg travel mode (car/cab, bus, train, flight, bike, walking); per-stop arrival/departure/stay/notes; group-wide sync. |
+| **4.2 Multi-stop routes** | Origin + destination + any number of intermediate stops; add/edit/delete/reorder, including inserting mid-route; per-leg travel mode (car/cab, bus, train, flight, bike, walking); per-stop arrival/departure/stay/notes; refresh-based group sync. |
 | **4.3 Expense tracking** | Title, amount, category, date, one payer, selected participants; equal or exact splits; late-joiner/early-leaver rules with explicit overrides; fixed/inherent costs; integer-cent rounding that always reconciles. |
 | **4.4 Live balances** | Per-person paid / share / running net balance on the Expenses tab, plus a balance-over-time chart on Analysis. |
 | **4.5 Analysis & settlement** | Total cost, per-person spend, category donut, day-wise spend, paid-vs-consumed, and a who-pays-whom plan with debt simplification. |
@@ -62,8 +61,9 @@ in one app:
   activities, shopping, other), date, who paid, and who it is split among, with
   **equal** or **exact** split types.
 - **Late-joiner / early-leaver rule** — a member is only auto-included in
-  expenses dated on/after their join date (and excluded after they leave). Admins
-  can explicitly include or exclude anyone per expense.
+  expenses dated on/after their join date (and excluded after they leave). Any
+  member can exclude people from a specific expense; only the admin can
+  force-include someone the date rule excludes.
 - **Exact rounding** — split amounts always sum exactly to the expense total.
 - **Live balances** — each person's running net balance at any point.
 - **End-of-trip analysis & settlement** — total cost, per-person spend,
@@ -115,15 +115,15 @@ All of the following are live on the deployed site.
   in route order. Stop names are geocoded client-side via Nominatim with caching
   and graceful failure: unresolved stops are listed instead of blocking the
   page. Falls back to a plain map placeholder when there are no stops.
-- **Expense editing** — edit any logged expense (title, amount, category, date,
-  payer, split type, participants, fixed flag) from the expenses list. The add
-  form is reused in edit mode, so late-joiner and exact-split validation still
-  apply.
+- **Expense editing** — edit an expense you paid for (or any expense as the trip
+  admin): title, amount, category, date, payer, split type, participants, fixed
+  flag. The add form is reused in edit mode, so late-joiner and exact-split
+  validation still apply.
 - **Concurrent expense merging** — if two people edit the same expense at once,
   independent field changes are merged (e.g. one renames it, the other changes
   the category); same-field conflicts are detected and shown instead of
-  silently overwriting someone's change. Route mutations use an atomic
-  database function once migration `0007_route_atomicity.sql` is applied.
+  silently overwriting someone's change. Route mutations use the atomic
+  database functions from `0007_route_atomicity.sql`.
 - **Delete confirmations** — destructive actions (delete expense, delete stop,
   close/reopen trip) ask for confirmation before submitting.
 - **Fixed / inherent costs** — mark costs known up front (hotel booking, cab,
@@ -237,7 +237,6 @@ client, so no `NEXT_PUBLIC_*` database keys are required:
 | `SUPABASE_URL`               | Supabase project URL (server-only)         |
 | `SUPABASE_SERVICE_ROLE_KEY`  | Service-role key (**never expose publicly**) |
 | `SESSION_SECRET`             | HMAC secret for the signed session cookie (set in production) |
-| `DATABASE_URL`               | Optional direct Postgres URL for migration tooling |
 
 Optional integrations are env-gated and fail gracefully — the app works with
 none of them set:
@@ -254,8 +253,8 @@ computes money; the settlement email body is formatted from the deterministic
 integer-cents settlement before it reaches Resend.
 
 See `.env.example` for the full list, including optional AI rate-limit knobs
-(`AI_*`) and deployment tooling. Secrets are never committed: `.env.example` is
-committed; `.env.local` and real values are gitignored.
+(`AI_*`). Secrets are never committed: `.env.example` is committed;
+`.env.local` and real values are gitignored.
 
 > **Live deployment:** the app is hosted on **Vercel** (Next.js Server Actions)
 > with **Supabase Postgres** as the database, and the demo trip is seeded via
@@ -263,12 +262,12 @@ committed; `.env.local` and real values are gitignored.
 > migrations in order (`0001`–`0008`) and set `DATA_BACKEND=supabase` plus the
 > Supabase server keys; otherwise it falls back to the in-memory backend.
 >
-> **Important — apply the security/route migrations on the live project:**
-> `0006_security.sql` revokes public writes, `0008_lock_down_reads.sql` revokes
-> public SELECT as well (so the anon key cannot read trips, join codes, emails
-> or UPI IDs), and `0007_route_atomicity.sql` adds unique route constraints and
-> the atomic add/delete/reorder functions. Run all three in the Supabase SQL
-> editor (or `supabase db push`) before evaluating the live site.
+> **Security/route migrations:** the live project has `0006_security.sql`,
+> `0007_route_atomicity.sql`, and `0008_lock_down_reads.sql` applied and
+> verified. Together they revoke public writes, revoke public SELECT as well (so
+> the anon key cannot read trips, join codes, emails or UPI IDs), and add the
+> unique route constraints plus atomic add/delete/reorder functions. For a fresh
+> database, run all three in the Supabase SQL editor (or `supabase db push`).
 >
 > `0003_extras.sql` adds the UPI + settlement-progress columns,
 > `0004_realtime.sql` is a retained historical publication migration (the app
@@ -391,8 +390,8 @@ All money is stored as integer cents (`src/lib/money.ts`); currency strings like
   non-zero balances; larger groups use the deterministic greedy fallback
   (always ≤ `n − 1` payments).
 - **Route atomicity:** the atomic route functions and unique constraints are in
-  `0007_route_atomicity.sql`; until that migration is applied the backend falls
-  back to the sequential path (functional, but not fully concurrency-safe).
+  `0007_route_atomicity.sql`. A database that has not applied it falls back to
+  the sequential path (functional, but not fully concurrency-safe).
 - **Rounding fairness:** equal-split remainder cents are deterministic and go to
   the first participants in member order. Totals are always exact; the
   distribution of the extra paisa is a known fairness simplification.
@@ -424,8 +423,8 @@ All money is stored as integer cents (`src/lib/money.ts`); currency strings like
 7. **Circular debts:** have A pay for B+C, B pay for A+C, and C pay for A+B;
    balances net to zero and the settlement shows no payments.
 8. **Concurrent edits:** in two browsers edit the same expense — different
-   fields merge; same-field changes show a conflict. After migration `0007`,
-   two simultaneous stop inserts keep unique, dense order.
+   fields merge; same-field changes show a conflict. Two simultaneous stop
+   inserts keep unique, dense order via `0007`.
 9. **Mid-route stop / mode:** insert a stop after an intermediate stop, then
    change that leg's travel mode; both persist for all viewers.
 10. **Closed trip:** close the trip as admin; adding an expense, member or stop
@@ -461,7 +460,7 @@ src/lib/activity.ts         # activity feed derived from record timestamps
 src/lib/store/              # DataBackend (memory + supabase) + selector
 src/lib/__tests__/          # Vitest tests for the pure logic
 src/app/                    # App Router pages + Server Actions
-supabase/migrations/        # Postgres schema + RLS (for later provisioning)
+supabase/migrations/        # Postgres schema, RLS, and route RPCs
 ```
 
 ## Demo trip

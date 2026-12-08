@@ -1,7 +1,7 @@
 -- TripSplit schema + RLS for Supabase (Postgres).
--- This migration is for later provisioning: the app currently runs on an
--- in-memory backend, and the Supabase backend activates only when the
--- SUPABASE_URL / SUPABASE_ANON_KEY env vars are set.
+-- Apply migrations 0001–0008 in order. The Supabase backend activates when
+-- DATA_BACKEND=supabase and SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are set.
+-- The default zero-config backend is in-memory.
 
 -- Extensions
 create extension if not exists "pgcrypto";
