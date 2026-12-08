@@ -437,37 +437,48 @@ async function AnalysisContent({
                               No UPI on file
                             </span>
                           )}
-                          <form action={toggleSettlementPaidAction}>
-                            <input type="hidden" name="tripId" value={trip.id} />
-                            <input
-                              type="hidden"
-                              name="fromMemberId"
-                              value={t.fromMemberId}
-                            />
-                            <input
-                              type="hidden"
-                              name="toMemberId"
-                              value={t.toMemberId}
-                            />
-                            <input
-                              type="hidden"
-                              name="amountCents"
-                              value={t.amountCents}
-                            />
-                            <button
-                              type="submit"
-                              aria-pressed={paid}
-                              aria-label={`${
-                                paid ? "Mark unpaid" : "Mark paid"
-                              }: ${fromName} to ${toName}`}
-                              className={buttonClasses({
-                                variant: paid ? "ghost" : "secondary",
-                                size: "sm",
-                              })}
-                            >
-                              {paid ? "Mark unpaid" : "Mark paid"}
-                            </button>
-                          </form>
+                          {me?.role === "admin" ||
+                          me?.id === t.fromMemberId ? (
+                            <form action={toggleSettlementPaidAction}>
+                              <input
+                                type="hidden"
+                                name="tripId"
+                                value={trip.id}
+                              />
+                              <input
+                                type="hidden"
+                                name="fromMemberId"
+                                value={t.fromMemberId}
+                              />
+                              <input
+                                type="hidden"
+                                name="toMemberId"
+                                value={t.toMemberId}
+                              />
+                              <input
+                                type="hidden"
+                                name="amountCents"
+                                value={t.amountCents}
+                              />
+                              <button
+                                type="submit"
+                                aria-pressed={paid}
+                                aria-label={`${
+                                  paid ? "Mark unpaid" : "Mark paid"
+                                }: ${fromName} to ${toName}`}
+                                className={buttonClasses({
+                                  variant: paid ? "ghost" : "secondary",
+                                  size: "sm",
+                                })}
+                              >
+                                {paid ? "Mark unpaid" : "Mark paid"}
+                              </button>
+                            </form>
+                          ) : (
+                            <span className="text-[11px] text-muted">
+                              Only {fromName} or an admin can mark this paid
+                            </span>
+                          )}
                         </div>
                       </li>
                     );

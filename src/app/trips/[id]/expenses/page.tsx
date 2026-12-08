@@ -174,6 +174,9 @@ async function ExpensesContent({
                 expense={expense}
                 members={members}
                 currency={trip.currency}
+                canModify={
+                  me?.role === "admin" || me?.id === expense.paidByMemberId
+                }
               />
             ))}
           </ul>
@@ -255,11 +258,13 @@ function ExpenseRow({
   expense,
   members,
   currency,
+  canModify,
 }: {
   tripId: string;
   expense: Expense;
   members: Member[];
   currency: Currency;
+  canModify: boolean;
 }) {
   const memberName = (id: string) =>
     members.find((m) => m.id === id)?.name ?? "Unknown";
@@ -320,24 +325,29 @@ function ExpenseRow({
             <span className="money font-display text-2xl leading-none tracking-tight text-ink">
               {formatMoney(expense.amountCents, currency)}
             </span>
-            <div className="flex items-center gap-1.5">
-              <a
-                href={`/trips/${tripId}/expenses?edit=${expense.id}#expense-form`}
-                className={buttonClasses({ variant: "secondary", size: "sm" })}
-              >
-                Edit
-              </a>
-              <form action={deleteExpenseAction}>
-                <input type="hidden" name="tripId" value={tripId} />
-                <input type="hidden" name="expenseId" value={expense.id} />
-                <ConfirmSubmit
-                  message={`Delete “${expense.title}”? This cannot be undone.`}
-                  className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/40"
+            {canModify ? (
+              <div className="flex items-center gap-1.5">
+                <a
+                  href={`/trips/${tripId}/expenses?edit=${expense.id}#expense-form`}
+                  className={buttonClasses({
+                    variant: "secondary",
+                    size: "sm",
+                  })}
                 >
-                  Delete
-                </ConfirmSubmit>
-              </form>
-            </div>
+                  Edit
+                </a>
+                <form action={deleteExpenseAction}>
+                  <input type="hidden" name="tripId" value={tripId} />
+                  <input type="hidden" name="expenseId" value={expense.id} />
+                  <ConfirmSubmit
+                    message={`Delete “${expense.title}”? This cannot be undone.`}
+                    className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950/40"
+                  >
+                    Delete
+                  </ConfirmSubmit>
+                </form>
+              </div>
+            ) : null}
           </div>
         </div>
       </Card>

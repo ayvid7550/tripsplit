@@ -280,6 +280,11 @@ export async function updateExpenseAction(formData: FormData): Promise<void> {
       fail(tripId, "Expense not found.");
     }
 
+    // The payer owns an expense for editing purposes; an admin can always help.
+    if (me.role !== "admin" && me.id !== existing.paidByMemberId) {
+      fail(tripId, "Only the payer or trip admin can edit this expense.");
+    }
+
     // Keep the original recorded time so a member added after this expense stays
     // excluded from it (unless explicitly included), even while editing.
     const fields = await parseExpenseFields(
@@ -289,6 +294,14 @@ export async function updateExpenseAction(formData: FormData): Promise<void> {
       me,
       existing
     );
+    // Keep ownership stable for members: only an admin may hand an expense to
+    // someone else (which would also hand over edit rights).
+    if (
+      me.role !== "admin" &&
+      fields.paidByMemberId !== existing.paidByMemberId
+    ) {
+      fail(tripId, "Only the trip admin can change who paid for this expense.");
+    }
     const current = expenseEditSnapshot(existing);
     const base = baseOverride ?? current;
     const { patch, conflicts } = mergeExpenseEdit(base, fields, current);
@@ -333,8 +346,12 @@ export async function deleteExpenseAction(formData: FormData): Promise<void> {
   await requireOpenTrip(tripId);
 
   const expenses = await getBackend().listExpenses(tripId);
-  if (!expenses.some((expense) => expense.id === expenseId)) {
+  const expense = expenses.find((item) => item.id === expenseId);
+  if (!expense) {
     fail(tripId, "Expense not found.");
+  }
+  if (me.role !== "admin" && me.id !== expense.paidByMemberId) {
+    fail(tripId, "Only the payer or trip admin can delete this expense.");
   }
 
   await getBackend().deleteExpense(expenseId);

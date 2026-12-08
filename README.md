@@ -356,6 +356,12 @@ All money is stored as integer cents (`src/lib/money.ts`); currency strings like
   `0008_lock_down_reads.sql`, the anon/authenticated roles have no table access
   at all. Join codes, member emails and UPI IDs can only be read by the server,
   and every server action checks the signed session cookie.
+- **Per-expense ownership:** only the member who paid for an expense (or the
+  trip admin) can edit or delete it, and only the payer or an admin can mark
+  that settlement payment paid/unpaid. Guests and other members see no controls.
+- **Join-attempt limit:** join attempts are capped per IP (60/minute and
+  200/hour) using the same in-memory sliding-window limiter as the AI feature.
+  This is a cheap brute-force deterrent, not a durable WAF.
 - **Money never touches an LLM:** all splits, balances and settlement amounts are
   deterministic integer-cents code; AI suggestions are informational only.
 - **Optional integrations are fail-soft:** AI, email and map/geocoding features
@@ -375,8 +381,9 @@ All money is stored as integer cents (`src/lib/money.ts`); currency strings like
 - **Sync is refresh-based:** changes appear on navigation/refresh or after a
   Server Action; there is no push channel. This is deliberate — keeping the
   public REST API closed is more important than live updates for this app.
-- **Rate-limit memory:** per-IP and global AI ceilings are in-memory per server
-  instance and reset on a cold start; the per-browser cookie limits persist.
+- **Rate-limit memory:** per-IP/global AI ceilings and the join-attempt cap are
+  in-memory per server instance and reset on a cold start; the per-browser AI
+  cookie limits persist. A durable edge/WAF limiter would be the next step.
 - **Settlement size:** exact minimum settlement is computed for up to 12
   non-zero balances; larger groups use the deterministic greedy fallback
   (always ≤ `n − 1` payments).

@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getBackend } from "@/lib/store";
+import { MultiWindowLimiter } from "@/lib/aiRateLimit";
 import {
   canManageTrip,
   getSessionMember,
@@ -20,6 +22,24 @@ import type { Currency, Role } from "@/lib/types";
 function text(formData: FormData, key: string): string {
   const value = formData.get(key);
   return typeof value === "string" ? value.trim() : "";
+}
+
+// Join codes are the only public entry point, so cap guessing per IP. This is
+// in-memory per server instance (Vercel may run several); it raises the cost of
+// brute-force enumeration rather than replacing a durable WAF/rate limiter.
+const joinAttemptLimiter = new MultiWindowLimiter([
+  { max: 60, windowMs: 60_000 },
+  { max: 200, windowMs: 60 * 60_000 },
+]);
+
+async function clientIp(): Promise<string> {
+  const requestHeaders = await headers();
+  const forwarded = requestHeaders.get("x-forwarded-for");
+  return (
+    forwarded?.split(",")[0]?.trim() ||
+    requestHeaders.get("x-real-ip") ||
+    "unknown"
+  );
 }
 
 function err(url: string, message: string): never {
@@ -84,6 +104,11 @@ export async function joinTripAction(formData: FormData): Promise<void> {
   }
   if (email && !isValidEmail(email)) {
     err("/", "That doesn't look like a valid email address.");
+  }
+
+  const limit = joinAttemptLimiter.check(await clientIp());
+  if (!limit.allowed) {
+    err("/", "Too many join attempts. Please wait a minute and try again.");
   }
 
   const backend = getBackend();
@@ -332,6 +357,11 @@ export async function toggleSettlementPaidAction(
   const me = await getSessionMember(tripId);
   if (!me) {
     err(route, "Join this trip first.");
+  }
+  // A payment can be acknowledged by the person paying it, or by an admin on
+  // their behalf. Other members cannot toggle someone else's transfer.
+  if (me.role !== "admin" && me.id !== fromMemberId) {
+    err(route, "Only the payer or trip admin can update this payment.");
   }
 
   const members = await backend.listMembers(tripId);
