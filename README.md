@@ -467,8 +467,9 @@ supabase/migrations/        # Postgres schema, RLS, and route RPCs
 
 Open **`/demo`** (https://tripsplit-sage-three.vercel.app/demo) to get a private
 **`Rajasthan Trip (demo)`** clone, signed in as its admin. Edits stay in that
-browser's clone; the canonical **Rajasthan Trip** (join code `RAJ123`) and other
-devices are untouched, and demo clones are hidden from the trips list. The clone
+browser's clone; the canonical **Rajasthan Trip** (join code `RAJ123`, kept
+closed so it stays pristine) and other devices are untouched, and demo clones
+are hidden from the trips list. The clone
 has Delhi → Jaipur → Pushkar → Udaipur (Day 1–6) with Aman (admin), Riya, Karan,
 and Neha (who joins on Day 4). It includes a hotel booking, a cab, a dinner, a
 scooter rental, and a city tour, so the late-joiner rule and settlement are
