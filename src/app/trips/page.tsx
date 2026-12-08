@@ -69,6 +69,7 @@ async function TripList() {
           </Link>
           <Link
             href="/demo"
+            prefetch={false}
             className={buttonClasses({ variant: "secondary" })}
           >
             Explore the demo

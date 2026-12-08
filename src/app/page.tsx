@@ -127,7 +127,11 @@ export default function Home({
               className="hero-rise mt-7 flex flex-col gap-3 sm:flex-row"
               style={{ animationDelay: "300ms" }}
             >
-              <Link href="/demo" className={buttonClasses({ size: "lg" })}>
+              <Link
+                href="/demo"
+                prefetch={false}
+                className={buttonClasses({ size: "lg" })}
+              >
                 Explore the demo trip
                 <IconArrowRight className="h-4 w-4" />
               </Link>
@@ -271,6 +275,7 @@ export default function Home({
               />
               <Link
                 href="/demo"
+                prefetch={false}
                 className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-cobalt hover:underline"
               >
                 See a real trip
