@@ -86,3 +86,34 @@ export function resolveIncludedMemberIds(opts: InclusionOptions): string[] {
   }
   return result;
 }
+
+/**
+ * IDs an actor is trying to force-include outside the automatic membership set.
+ *
+ * Excluding people is always allowed, and an existing admin override may be
+ * kept while editing (entries in `allowedExistingIds`). Only a *new* inclusion
+ * of someone the join/leave rules exclude is an admin-only override.
+ */
+export function disallowedIncludeIds(opts: {
+  members: Member[];
+  date: string;
+  expenseCreatedAt?: string;
+  isFixedCost?: boolean;
+  timeZone?: string;
+  includeIds: readonly string[];
+  allowedExistingIds?: readonly string[];
+}): string[] {
+  const automatic = new Set(
+    resolveIncludedMemberIds({
+      members: opts.members,
+      date: opts.date,
+      expenseCreatedAt: opts.expenseCreatedAt,
+      isFixedCost: opts.isFixedCost,
+      timeZone: opts.timeZone,
+    })
+  );
+  const allowedExisting = new Set(opts.allowedExistingIds ?? []);
+  return opts.includeIds.filter(
+    (id) => !automatic.has(id) && !allowedExisting.has(id)
+  );
+}

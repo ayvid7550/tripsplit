@@ -104,11 +104,12 @@ All of the following are live on the deployed site.
   existing timestamps (trip created, members joined/left, stops added, expenses
   added) with per-event icons and relative + absolute times. No extra schema and
   no money math: it reads the timestamps already on each record.
-- **Live updates (Supabase Realtime)** — when the public Supabase env vars are
-  set, a small client component subscribes to `postgres_changes` on the trip,
-  members, stops, legs, and expenses tables and calls `router.refresh()`
-  (debounced). Without Supabase credentials it is a no-op, so the in-memory
-  backend still syncs on navigation/refresh.
+- **Refresh-based sync, no public database client** — every Server Action
+  revalidates the affected pages, and navigating/refreshing always reads the
+  latest data. The browser ships no Supabase client or anon key, so trip data,
+  join codes, emails and UPI IDs are never exposed through the public REST API.
+  (Real-time push was removed deliberately; refresh-based sync is the supported
+  minimum.)
 - **Route map** — the Route tab plots the stops on an interactive
   Leaflet + OpenStreetMap map (no API key) with numbered markers and a polyline
   in route order. Stop names are geocoded client-side via Nominatim with caching
@@ -167,13 +168,14 @@ All of the following are live on the deployed site.
 - **Tailwind CSS 4** — styling (no `tailwind.config.js`).
 - **Leaflet + OpenStreetMap** — route map, with Nominatim geocoding (no API
   key). Loaded client-side only.
-- **Supabase** (Postgres) — persistence + Realtime. No Supabase Auth: identity is
-  a signed anonymous per-browser cookie. The browser receives only a SELECT-only
-  anon key; all writes go through the server-side service role.
+- **Supabase** (Postgres) — persistence. No Supabase Auth: identity is a signed
+  anonymous per-browser cookie. All reads and writes go through the server-side
+  service role; the anon key has no table access and is not shipped to the
+  browser.
 - **Vitest** — unit tests for the pure money/split/settlement logic.
 - **npm** — package manager.
 - **Vercel** — hosting for the Next.js app (Server Actions run as Vercel
-  Functions); **Supabase** hosts the Postgres database and Realtime channel.
+  Functions); **Supabase** hosts the Postgres database.
 
 ## Architecture
 
@@ -183,7 +185,7 @@ Browser
        ├─ Server Components  → read pages
        ├─ Server Actions     → validated writes
        └─ DataBackend
-            ├─ Supabase Postgres (+ Realtime)  → production/live
+            ├─ Supabase Postgres               → production/live
             └─ In-memory store                 → zero-config local/demo
 ```
 
@@ -226,16 +228,14 @@ variable that matters locally is:
 | ----------------- | -------------------------------------------------------- | --------- |
 | `DATA_BACKEND`    | `"memory"` (default) or `"supabase"`                     | `memory`  |
 
-Supabase variables are used when `DATA_BACKEND=supabase` (persistence); the two
-`NEXT_PUBLIC_*` values additionally enable client-side Realtime updates on the
-trip pages, even on the in-memory backend:
+Supabase variables are used when `DATA_BACKEND=supabase` (persistence). Only
+server-side values are needed; the app does not use a browser-side Supabase
+client, so no `NEXT_PUBLIC_*` database keys are required:
 
 | Variable                     | Description                                |
 | ---------------------------- | ------------------------------------------ |
 | `SUPABASE_URL`               | Supabase project URL (server-only)         |
 | `SUPABASE_SERVICE_ROLE_KEY`  | Service-role key (**never expose publicly**) |
-| `NEXT_PUBLIC_SUPABASE_URL`   | Public URL (persistence + Realtime)        |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public anon key (persistence + Realtime) |
 | `SESSION_SECRET`             | HMAC secret for the signed session cookie (set in production) |
 | `DATABASE_URL`               | Optional direct Postgres URL for migration tooling |
 
@@ -260,21 +260,20 @@ committed; `.env.local` and real values are gitignored.
 > **Live deployment:** the app is hosted on **Vercel** (Next.js Server Actions)
 > with **Supabase Postgres** as the database, and the demo trip is seeded via
 > `supabase/seed_demo.sql`. To run against Supabase yourself, apply the
-> migrations in order (`0001`–`0007`) and set `DATA_BACKEND=supabase` plus the
-> Supabase keys; otherwise it falls back to the in-memory backend.
+> migrations in order (`0001`–`0008`) and set `DATA_BACKEND=supabase` plus the
+> Supabase server keys; otherwise it falls back to the in-memory backend.
 >
 > **Important — apply the security/route migrations on the live project:**
-> `0006_security.sql` revokes public writes and leaves `anon` with SELECT only
-> (for Realtime); `0007_route_atomicity.sql` adds unique route constraints and
-> the atomic add/delete/reorder functions. Run both in the Supabase SQL editor
-> (or `supabase db push`) before evaluating the live site.
+> `0006_security.sql` revokes public writes, `0008_lock_down_reads.sql` revokes
+> public SELECT as well (so the anon key cannot read trips, join codes, emails
+> or UPI IDs), and `0007_route_atomicity.sql` adds unique route constraints and
+> the atomic add/delete/reorder functions. Run all three in the Supabase SQL
+> editor (or `supabase db push`) before evaluating the live site.
 >
 > `0003_extras.sql` adds the UPI + settlement-progress columns,
-> `0004_realtime.sql` publishes the trip tables for Realtime, and
-> `0005_member_email.sql` adds the optional member `email` column. Realtime must
-> also be enabled for the project/tables in the Supabase dashboard
-> (Database → Replication); without it pages still sync on refresh and
-> navigation.
+> `0004_realtime.sql` is a retained historical publication migration (the app
+> no longer uses browser-side Realtime), and `0005_member_email.sql` adds the
+> optional member `email` column.
 
 ## How the late-joiner / early-leaver logic works
 
@@ -353,6 +352,10 @@ All money is stored as integer cents (`src/lib/money.ts`); currency strings like
   trip IDs to member IDs. No passwords or personal accounts are stored.
 - **Server-only secrets:** the Supabase service-role key is read only on the
   server and is never exposed via `NEXT_PUBLIC_*`.
+- **No public database reads:** after `0006_security.sql` and
+  `0008_lock_down_reads.sql`, the anon/authenticated roles have no table access
+  at all. Join codes, member emails and UPI IDs can only be read by the server,
+  and every server action checks the signed session cookie.
 - **Money never touches an LLM:** all splits, balances and settlement amounts are
   deterministic integer-cents code; AI suggestions are informational only.
 - **Optional integrations are fail-soft:** AI, email and map/geocoding features
@@ -369,6 +372,9 @@ All money is stored as integer cents (`src/lib/money.ts`); currency strings like
   loses the shortcut, not the trip data.
 - **Demo sandboxes:** `/demo` creates a private per-browser clone; clones are
   hidden from the trips list and the canonical demo stays pristine.
+- **Sync is refresh-based:** changes appear on navigation/refresh or after a
+  Server Action; there is no push channel. This is deliberate — keeping the
+  public REST API closed is more important than live updates for this app.
 - **Rate-limit memory:** per-IP and global AI ceilings are in-memory per server
   instance and reset on a cold start; the per-browser cookie limits persist.
 - **Settlement size:** exact minimum settlement is computed for up to 12
@@ -388,8 +394,10 @@ All money is stored as integer cents (`src/lib/money.ts`); currency strings like
 1. **Anonymous read-only:** open a trip URL in a fresh browser profile (no
    cookie). Admin/member controls are hidden and add/edit/delete actions are
    rejected server-side. `/demo` still signs you in as the sandbox admin.
-2. **Locked database:** with the anon key, a `PATCH`/`DELETE` to `/rest/v1/*` is
-   denied after `0006_security.sql`; SELECT (Realtime) still works.
+2. **Locked database:** with the anon key, `SELECT`, `PATCH` and `DELETE` to
+   `/rest/v1/*` are all denied after `0006_security.sql` and
+   `0008_lock_down_reads.sql`. The app still works because every query uses the
+   server-only service role.
 3. **Late joiner:** create/edit a trip; add a member with **Joined on = Day 4**;
    add an expense dated Day 2 and one dated Day 5. The Day 2 expense excludes
    them; Day 5 includes them.
@@ -472,7 +480,7 @@ left-member note), AI suggestion prompt construction + provider selection
 (including the no-key fallback), settlement-email formatting + email validation,
 member email defaults/updates, and the full store CRUD + demo seed invariants.
 
-Current suite: **150 tests across 18 files**. Full gate:
+Current suite: **158 tests across 18 files**. Full gate:
 
 ```bash
 npx tsc --noEmit

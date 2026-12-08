@@ -13,7 +13,6 @@ import TripNav from "@/components/TripNav";
 import TripFab from "@/components/TripFab";
 import PageSkeleton from "@/components/PageSkeleton";
 import ConfirmSubmit from "@/components/ConfirmSubmit";
-import RealtimeRefresh from "@/components/RealtimeRefresh";
 import SubmitButton from "@/components/SubmitButton";
 import Avatar, { AvatarStack } from "@/components/ui/Avatar";
 import Badge from "@/components/ui/Badge";
@@ -92,7 +91,6 @@ async function TripDetail({
 
   return (
     <>
-      <RealtimeRefresh tripId={trip.id} />
 
       {/* Compact sticky summary for small screens */}
       <div className="sticky top-14 z-30 -mx-4 mb-4 flex items-center justify-between gap-3 border-b border-line bg-canvas/95 px-4 py-2 backdrop-blur-md md:hidden">

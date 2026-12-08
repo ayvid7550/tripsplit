@@ -35,6 +35,19 @@ export function isoDateInTimeZone(
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
+/**
+ * Default date for a new expense: today in IST, but never before the trip
+ * starts. Using today (rather than the trip start date) means a member who
+ * joined late is still included by default when they log a current expense.
+ */
+export function defaultExpenseDate(
+  tripStartDate: string,
+  now: string = new Date().toISOString()
+): string {
+  const today = isoDateInTimeZone(now);
+  return today < tripStartDate ? tripStartDate : today;
+}
+
 /** Validate a `YYYY-MM-DD` date input (and that it represents a real day). */
 export function isValidDateInput(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;

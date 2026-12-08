@@ -5,7 +5,10 @@ import { redirect } from "next/navigation";
 import { getBackend } from "@/lib/store";
 import { getSessionMember } from "@/lib/session";
 import { toCents } from "@/lib/money";
-import { resolveIncludedMemberIds } from "@/lib/lateJoiners";
+import {
+  disallowedIncludeIds,
+  resolveIncludedMemberIds,
+} from "@/lib/lateJoiners";
 import {
   expenseEditSnapshot,
   mergeExpenseEdit,
@@ -64,14 +67,6 @@ interface ExpenseFields {
  * paths enforce identical rules (including exact-split totals and the
  * late-joiner participant check). Redirects with a friendly message on error.
  */
-function sameIdSet(a: readonly string[], b: readonly string[]): boolean {
-  const left = new Set(a);
-  const right = new Set(b);
-  if (left.size !== right.size) return false;
-  for (const id of left) if (!right.has(id)) return false;
-  return true;
-}
-
 async function parseExpenseFields(
   formData: FormData,
   tripId: string,
@@ -141,34 +136,27 @@ async function parseExpenseFields(
     const submittedIds = Object.entries(exactAmounts)
       .filter(([, value]) => value > 0)
       .map(([id]) => id);
+    // Members may assign shares to anyone the automatic rule includes, and may
+    // leave people out. Only a *new* inclusion of someone the join/leave rule
+    // excludes is an admin-only override. An admin override already on the
+    // expense may be preserved while a member edits the amounts.
     if (actor?.role !== "admin") {
-      if (existing) {
-        const existingIds = Object.entries(existing.exactAmounts)
-          .filter(([, value]) => value > 0)
-          .map(([id]) => id);
-        if (!sameIdSet(submittedIds, existingIds)) {
-          fail(
-            tripId,
-            "Only the trip admin can change who is in the exact split."
-          );
-        }
-      } else {
-        const automatic = new Set(
-          resolveIncludedMemberIds({
-            members,
-            date,
-            expenseCreatedAt,
-            isFixedCost,
-          })
+      const existingIds = Object.entries(existing?.exactAmounts ?? {})
+        .filter(([, value]) => value > 0)
+        .map(([id]) => id);
+      const forced = disallowedIncludeIds({
+        members,
+        date,
+        expenseCreatedAt,
+        isFixedCost,
+        includeIds: submittedIds,
+        allowedExistingIds: existingIds,
+      });
+      if (forced.length > 0) {
+        fail(
+          tripId,
+          "Only the trip admin can include someone outside the automatic split."
         );
-        for (const id of submittedIds) {
-          if (!automatic.has(id)) {
-            fail(
-              tripId,
-              "Only the trip admin can include someone outside the automatic split."
-            );
-          }
-        }
       }
     }
 
@@ -195,16 +183,23 @@ async function parseExpenseFields(
     }
   }
 
+  // Everyone may exclude people from a split (e.g. "split this among only
+  // some people"). Only the admin may force-include someone the automatic
+  // join/leave rule excludes.
   if (actor?.role !== "admin") {
-    if (existing) {
-      if (
-        !sameIdSet(explicitIncludeIds, existing.explicitIncludeIds) ||
-        !sameIdSet(explicitExcludeIds, existing.explicitExcludeIds)
-      ) {
-        fail(tripId, "Only the trip admin can change the split participants.");
-      }
-    } else if (explicitIncludeIds.length > 0 || explicitExcludeIds.length > 0) {
-      fail(tripId, "Only the trip admin can override the automatic split.");
+    const forced = disallowedIncludeIds({
+      members,
+      date,
+      expenseCreatedAt,
+      isFixedCost,
+      includeIds: explicitIncludeIds,
+      allowedExistingIds: existing?.explicitIncludeIds ?? [],
+    });
+    if (forced.length > 0) {
+      fail(
+        tripId,
+        "Only the trip admin can include someone outside the automatic split."
+      );
     }
   }
 

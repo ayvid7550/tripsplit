@@ -7,7 +7,6 @@ import { formatMoney } from "@/lib/money";
 import TripNav from "@/components/TripNav";
 import TripFab from "@/components/TripFab";
 import PageSkeleton from "@/components/PageSkeleton";
-import RealtimeRefresh from "@/components/RealtimeRefresh";
 import Badge from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
 
@@ -56,7 +55,6 @@ async function ActivityContent({
 
       <div className="mt-5">
         <TripNav tripId={trip.id} active="activity" />
-        <RealtimeRefresh tripId={trip.id} />
       </div>
 
       <ol className="mt-6">

@@ -17,7 +17,6 @@ import LineChart from "@/components/LineChart";
 import AreaChart from "@/components/AreaChart";
 import CategoryDonut from "@/components/CategoryDonut";
 import MemberBreakdown from "@/components/MemberBreakdown";
-import RealtimeRefresh from "@/components/RealtimeRefresh";
 import EmailSettlementForm from "@/components/EmailSettlementForm";
 import Avatar from "@/components/ui/Avatar";
 import Badge from "@/components/ui/Badge";
@@ -137,7 +136,6 @@ async function AnalysisContent({
 
       <div className="mt-5">
         <TripNav tripId={trip.id} active="analysis" />
-        <RealtimeRefresh tripId={trip.id} />
       </div>
 
       {error ? (

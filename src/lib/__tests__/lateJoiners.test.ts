@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { isActiveOnDate, resolveIncludedMemberIds } from "../lateJoiners";
+import {
+  disallowedIncludeIds,
+  isActiveOnDate,
+  resolveIncludedMemberIds,
+} from "../lateJoiners";
 import { makeMember } from "./factories";
 
 describe("isActiveOnDate", () => {
@@ -268,5 +272,79 @@ describe("resolveIncludedMemberIds", () => {
         isFixedCost: true,
       })
     ).toEqual(["aman", "neha"]);
+  });
+});
+
+describe("disallowedIncludeIds", () => {
+  const members = [
+    makeMember("aman", { joinedAt: "2026-01-01T09:00:00.000Z" }),
+    makeMember("riya", { joinedAt: "2026-01-01T09:00:00.000Z" }),
+    makeMember("neha", { joinedAt: "2026-01-04T10:00:00.000Z" }), // joins Day 4
+    makeMember("sam", {
+      joinedAt: "2026-01-01T09:00:00.000Z",
+      leftAt: "2026-01-03T18:00:00.000Z", // leaves Day 3
+    }),
+  ];
+
+  it("allows excluding active members (the common partial split)", () => {
+    expect(
+      disallowedIncludeIds({
+        members,
+        date: "2026-01-02",
+        includeIds: [], // everyone else was explicitly excluded
+      })
+    ).toEqual([]);
+  });
+
+  it("does not flag including people the automatic rule already includes", () => {
+    expect(
+      disallowedIncludeIds({
+        members,
+        date: "2026-01-02",
+        includeIds: ["aman", "riya"],
+      })
+    ).toEqual([]);
+  });
+
+  it("flags force-including a late joiner in an earlier expense", () => {
+    expect(
+      disallowedIncludeIds({
+        members,
+        date: "2026-01-02",
+        includeIds: ["neha"],
+      })
+    ).toEqual(["neha"]);
+  });
+
+  it("flags force-including an early leaver after they left", () => {
+    expect(
+      disallowedIncludeIds({
+        members,
+        date: "2026-01-05",
+        includeIds: ["sam"],
+      })
+    ).toEqual(["sam"]);
+  });
+
+  it("allows preserving an existing admin include while a member edits", () => {
+    expect(
+      disallowedIncludeIds({
+        members,
+        date: "2026-01-02",
+        includeIds: ["neha"],
+        allowedExistingIds: ["neha"],
+      })
+    ).toEqual([]);
+  });
+
+  it("still flags adding a different late joiner than the existing one", () => {
+    expect(
+      disallowedIncludeIds({
+        members,
+        date: "2026-01-02",
+        includeIds: ["neha", "sam"],
+        allowedExistingIds: ["sam"],
+      })
+    ).toEqual(["neha"]);
   });
 });

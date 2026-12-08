@@ -4,6 +4,7 @@ import { getTripFull } from "@/lib/data";
 import { getSessionMember } from "@/lib/session";
 import { computeNetBalances, expenseSplits } from "@/lib/settlement";
 import { formatMoney } from "@/lib/money";
+import { defaultExpenseDate } from "@/lib/dates";
 import { CATEGORY_LABELS, formatDate } from "@/lib/labels";
 import type { Currency, Expense, Member } from "@/lib/types";
 import TripNav from "@/components/TripNav";
@@ -11,7 +12,6 @@ import TripFab from "@/components/TripFab";
 import PageSkeleton from "@/components/PageSkeleton";
 import ExpenseForm from "@/components/ExpenseForm";
 import ConfirmSubmit from "@/components/ConfirmSubmit";
-import RealtimeRefresh from "@/components/RealtimeRefresh";
 import Avatar from "@/components/ui/Avatar";
 import Badge from "@/components/ui/Badge";
 import Card from "@/components/ui/Card";
@@ -79,7 +79,6 @@ async function ExpensesContent({
 
       <div className="mt-5">
         <TripNav tripId={trip.id} active="expenses" />
-        <RealtimeRefresh tripId={trip.id} />
       </div>
 
       {conflict ? (
@@ -136,7 +135,8 @@ async function ExpensesContent({
               key={editing?.id ?? "new"}
               tripId={trip.id}
               members={members}
-              defaultDate={trip.startDate}
+              defaultDate={defaultExpenseDate(trip.startDate)}
+              isAdmin={me?.role === "admin"}
               expense={editing}
             />
           ) : (

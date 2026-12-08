@@ -12,7 +12,6 @@ import TripNav from "@/components/TripNav";
 import TripFab from "@/components/TripFab";
 import PageSkeleton from "@/components/PageSkeleton";
 import ConfirmSubmit from "@/components/ConfirmSubmit";
-import RealtimeRefresh from "@/components/RealtimeRefresh";
 import RouteMapClient from "@/components/RouteMapClient";
 import StopSuggestions from "@/components/StopSuggestions";
 import SubmitButton from "@/components/SubmitButton";
@@ -111,7 +110,6 @@ async function RouteContent({
 
       <div className="mt-5">
         <TripNav tripId={trip.id} active="route" />
-        <RealtimeRefresh tripId={trip.id} />
       </div>
 
       {error ? (

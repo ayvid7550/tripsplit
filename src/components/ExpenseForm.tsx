@@ -37,11 +37,14 @@ export default function ExpenseForm({
   tripId,
   members,
   defaultDate,
+  isAdmin,
   expense,
 }: {
   tripId: string;
   members: Member[];
   defaultDate: string;
+  /** Members may exclude anyone; forcing an excluded person in is admin-only. */
+  isAdmin: boolean;
   /** When provided, the form edits this expense instead of adding a new one. */
   expense?: Expense;
 }) {
@@ -94,10 +97,24 @@ export default function ExpenseForm({
   }
 
   function toggle(id: string) {
+    // Unchecking (excluding) is always allowed. Checking someone the automatic
+    // join/leave rule excludes is an admin override.
+    if (!effectiveChecked(id) && !isAdmin && !autoIds.includes(id)) return;
     setOverrides((prev) => ({
       ...prev,
       [id]: effectiveChecked(id) ? "exclude" : "include",
     }));
+  }
+
+  // Exact amounts already saved on the expense may be preserved by a member;
+  // adding a new person the automatic rule excludes is admin-only.
+  const existingExactIds = new Set(
+    Object.entries(expense?.exactAmounts ?? {})
+      .filter(([, value]) => value > 0)
+      .map(([id]) => id)
+  );
+  function canSetExact(id: string): boolean {
+    return isAdmin || autoIds.includes(id) || existingExactIds.has(id);
   }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -287,27 +304,37 @@ export default function ExpenseForm({
       {splitType === "equal" ? (
         <div className="rounded-2xl border border-line bg-canvas/40 p-3">
           <p className="text-xs leading-relaxed text-muted">
-            Auto-included based on join/leave dates. Toggle to override for this
-            expense.
+            Auto-included based on join/leave dates. Uncheck anyone to split
+            among only some people.{isAdmin ? "" : " Adding someone the date rule excludes is admin-only."}
           </p>
           <ul className="mt-2 grid gap-1 sm:grid-cols-2">
             {members.map((m) => {
               const checked = effectiveChecked(m.id);
               const overridden = overrides[m.id] !== undefined;
+              const adminOnly =
+                !isAdmin && !autoIds.includes(m.id) && !checked;
               return (
                 <li key={m.id}>
-                  <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-2 transition-colors hover:bg-surface">
+                  <label
+                    className={cn(
+                      "flex min-h-11 items-center gap-2 rounded-xl px-2 transition-colors",
+                      adminOnly ? "opacity-60" : "cursor-pointer hover:bg-surface"
+                    )}
+                  >
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggle(m.id)}
+                      disabled={adminOnly}
                       className="h-4 w-4 accent-cobalt"
                     />
                     <span className="text-sm font-medium text-ink">{m.name}</span>
                     {m.leftAt ? (
                       <Badge variant="danger">left</Badge>
                     ) : null}
-                    {overridden ? (
+                    {adminOnly ? (
+                      <Badge variant="warning">admin only</Badge>
+                    ) : overridden ? (
                       <Badge variant="warning">{overrides[m.id]}</Badge>
                     ) : null}
                   </label>
@@ -331,30 +358,37 @@ export default function ExpenseForm({
         <div className="rounded-2xl border border-line bg-canvas/40 p-3">
           <p className="text-xs text-muted">
             Enter each person&apos;s exact share. The amounts must add up to the
-            total.
+            total.{isAdmin ? "" : " Adding someone the date rule excludes is admin-only."}
           </p>
           <ul className="mt-2 space-y-1.5">
-            {members.map((m) => (
-              <li key={m.id} className="flex items-center gap-2">
-                <span className="w-24 shrink-0 truncate text-sm text-ink">
-                  {m.name}
-                </span>
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  placeholder="0.00"
-                  aria-label={`Exact amount for ${m.name}`}
-                  value={exactInputs[m.id] ?? ""}
-                  onChange={(e) =>
-                    setExactInputs((prev) => ({
-                      ...prev,
-                      [m.id]: e.target.value,
-                    }))
-                  }
-                  className={cn(inputClass, "money flex-1 py-2")}
-                />
-              </li>
-            ))}
+            {members.map((m) => {
+              const disabled = !canSetExact(m.id);
+              return (
+                <li key={m.id} className="flex items-center gap-2">
+                  <span className="w-24 shrink-0 truncate text-sm text-ink">
+                    {m.name}
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder={disabled ? "Admin only" : "0.00"}
+                    aria-label={`Exact amount for ${m.name}`}
+                    value={exactInputs[m.id] ?? ""}
+                    disabled={disabled}
+                    onChange={(e) =>
+                      setExactInputs((prev) => ({
+                        ...prev,
+                        [m.id]: e.target.value,
+                      }))
+                    }
+                    className={cn(
+                      inputClass,
+                      "money flex-1 py-2 disabled:opacity-60"
+                    )}
+                  />
+                </li>
+              );
+            })}
           </ul>
           <input
             type="hidden"
